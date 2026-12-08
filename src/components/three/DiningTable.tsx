@@ -62,7 +62,7 @@ export function DiningTable({ selectedId, active, control, onSelect, shadows }: 
       const on = active && dish.id === selectedId;
       if (group) {
         group.position.y += ((on ? 0.13 : 0) - group.position.y) * k;
-        const s = group.scale.x + ((on ? 1.28 : 1) - group.scale.x) * k;
+        const s = group.scale.x + ((on ? 1.6 : 1.3) - group.scale.x) * k;
         group.scale.setScalar(s);
         if (on) group.rotation.y += dt * 0.5;
         else group.rotation.y += (0 - (group.rotation.y % TAU)) * k * 0.5;
@@ -101,7 +101,7 @@ export function DiningTable({ selectedId, active, control, onSelect, shadows }: 
         {/* table top */}
         <mesh position={[0, TOP_Y - 0.03, 0]} receiveShadow>
           <cylinderGeometry args={[1.5, 1.46, 0.06, 96]} />
-          <meshStandardMaterial color="#f7f6f2" roughness={0.16} metalness={0.1} />
+          <meshStandardMaterial color="#b9c8cb" roughness={0.12} metalness={0.35} />
         </mesh>
         <mesh position={[0, TOP_Y - 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[1.5, 0.03, 10, 96]} />
@@ -144,13 +144,14 @@ export function DiningTable({ selectedId, active, control, onSelect, shadows }: 
                 rotation={[-Math.PI / 2, 0, 0]}
                 visible={false}
               >
-                <ringGeometry args={[0.31, 0.345, 64]} />
+                <ringGeometry args={[0.41, 0.45, 64]} />
                 <meshBasicMaterial color="#6fe6da" toneMapped={false} transparent opacity={0} />
               </mesh>
               <group
                 ref={(g) => {
                   dishRefs.current[i] = g;
                 }}
+                scale={1.3}
                 onClick={handleClick(dish.id)}
                 onPointerOver={(e) => {
                   e.stopPropagation();

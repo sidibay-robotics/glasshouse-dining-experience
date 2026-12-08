@@ -343,7 +343,7 @@ export function Journey() {
 
           {/* table stage */}
           <div className={cn("absolute inset-0 transition-opacity duration-700", tableActive ? "opacity-100" : "opacity-0")} inert={!tableActive}>
-            <div className="absolute inset-x-0 top-[4.5rem] lg:right-[420px]">
+            <div className="absolute inset-x-0 top-[4.75rem] lg:top-24 lg:right-[420px]">
               <div className="pointer-events-auto flex gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:justify-center">
                 {tableDishes.map((d) => (
                   <button

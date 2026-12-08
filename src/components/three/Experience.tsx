@@ -12,20 +12,20 @@ type Shot = { pos: [number, number, number]; look: [number, number, number] };
 
 // One camera shot per journey stop: wide screens and tall phone screens frame differently.
 const WIDE: Shot[] = [
-  { pos: [17, 6, 44], look: [0, 3, -6] },
+  { pos: [15, 2.3, 33], look: [-1, 4.2, -8] },
   { pos: [0, 3, 27], look: [0, 3, -6] },
   { pos: [0, 1.9, 6.5], look: [0, 2.1, -10] },
   { pos: [1.8, 1.9, -3.5], look: [-3, 1.5, -9.5] },
   { pos: [-4.2, 2.7, -13.6], look: [0, 1.1, -26] },
-  { pos: [0, 3.5, -21.3], look: [0, 0.85, -26] },
+  { pos: [0.75, 3.1, -22.1], look: [0.75, 0.75, -26] },
 ];
 const TALL: Shot[] = [
-  { pos: [14, 8, 70], look: [0, 3.5, -6] },
+  { pos: [13, 2.6, 58], look: [0, 6, -6] },
   { pos: [0, 3.4, 44], look: [0, 3.2, -6] },
   { pos: [0, 2, 9], look: [0, 2.3, -10] },
   { pos: [2.4, 2, -2.2], look: [-3, 1.6, -9.5] },
   { pos: [-4, 3.1, -12.8], look: [0, 0.6, -26] },
-  { pos: [0, 5.6, -19.4], look: [0, -1.9, -26] },
+  { pos: [0, 5.0, -20.2], look: [0, -1.1, -26] },
 ];
 
 const HOLD = 0.028;
@@ -101,34 +101,53 @@ export default function Experience({ progress, control, selectedId, tableActive,
     o.position.set(0, 0.9, -26);
     return o;
   }, []);
+  const sky = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 4;
+    c.height = 256;
+    const g = c.getContext("2d");
+    if (g) {
+      const grad = g.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, "#8fc3cc");
+      grad.addColorStop(0.45, "#cfe4e7");
+      grad.addColorStop(0.62, "#e4eeef");
+      grad.addColorStop(1, "#e4eeef");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 4, 256);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
   useEffect(() => () => void (document.body.style.cursor = ""), []);
+  useEffect(() => () => sky.dispose(), [sky]);
 
   return (
     <Canvas
       shadows={high}
       dpr={high ? [1, 1.75] : [1, 1.25]}
-      camera={{ fov: 46, near: 0.2, far: 400, position: [17, 6, 44] }}
+      camera={{ fov: 46, near: 0.2, far: 400, position: [15, 2.3, 33] }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
     >
-      <color attach="background" args={["#e9f1f2"]} />
-      <fog attach="fog" args={["#e9f1f2", 70, 230]} />
-      <hemisphereLight args={["#ffffff", "#cfdada", 1.1]} />
-      <directionalLight position={[22, 34, 18]} intensity={2.1} color="#fffdf8" />
+      <primitive attach="background" object={sky} />
+      <fog attach="fog" args={["#e4eeef", 80, 260]} />
+      <hemisphereLight args={["#ffffff", "#b9c7c8", 0.55]} />
+      <directionalLight position={[22, 34, 18]} intensity={1.25} color="#fffdf8" />
       <primitive object={spotTarget} />
       <spotLight
         position={[0.6, 5.7, -25.2]}
         target={spotTarget}
         angle={0.5}
         penumbra={0.9}
-        intensity={90}
+        intensity={70}
         distance={12}
         color="#ffffff"
         castShadow={high}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0004}
       />
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#dfe9ea"]} />
+      <Environment resolution={256} frames={1} environmentIntensity={0.75}>
+        <color attach="background" args={["#b9d2d6"]} />
         <Lightformer intensity={2.2} position={[0, 12, 0]} rotation-x={Math.PI / 2} scale={[40, 40, 1]} color="#ffffff" />
         <Lightformer intensity={1.4} color="#bff3ee" position={[-14, 3, -4]} rotation-y={Math.PI / 2} scale={[30, 5, 1]} />
         <Lightformer intensity={1.2} color="#ffffff" position={[14, 3, 4]} rotation-y={-Math.PI / 2} scale={[30, 5, 1]} />

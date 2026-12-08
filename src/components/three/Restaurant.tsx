@@ -16,11 +16,11 @@ function Glass({ position, size, rotation }: { position: [number, number, number
     <mesh position={position} {...(rotation ? { rotation } : {})}>
       <planeGeometry args={size} />
       <meshStandardMaterial
-        color="#cfe9ea"
+        color="#9fcfd3"
         roughness={0.04}
-        metalness={0.85}
+        metalness={0.9}
         transparent
-        opacity={0.2}
+        opacity={0.34}
         side={THREE.DoubleSide}
         depthWrite={false}
         envMapIntensity={1.6}
@@ -64,6 +64,10 @@ function Roof() {
     <group>
       <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, H, 0]}>
         <meshStandardMaterial color="#f6f7f5" roughness={0.45} metalness={0.05} />
+      </mesh>
+      <mesh position={[0, H - 0.12, 5.02]}>
+        <boxGeometry args={[W * 2 + 1.2, 0.5, 0.06]} />
+        <meshStandardMaterial color="#c9d1d5" metalness={1} roughness={0.2} />
       </mesh>
       {/* oculus glass and light ring above the central table */}
       <mesh position={[0, H + 0.2, -26]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -329,11 +333,11 @@ export function Restaurant({ reflective }: { reflective: boolean }) {
       {/* ground and plaza */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
         <planeGeometry args={[400, 400]} />
-        <meshStandardMaterial color="#e4e9e8" roughness={0.95} />
+        <meshStandardMaterial color="#d3dbda" roughness={0.95} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 22]}>
         <planeGeometry args={[7, 46]} />
-        <meshStandardMaterial color="#f4f5f3" roughness={0.22} metalness={0.2} />
+        <meshStandardMaterial color="#eceeec" roughness={0.22} metalness={0.2} />
       </mesh>
       <Glow position={[-3.5, 0.03, 22]} size={[0.07, 0.04, 46]} />
       <Glow position={[3.5, 0.03, 22]} size={[0.07, 0.04, 46]} />
@@ -342,7 +346,7 @@ export function Restaurant({ reflective }: { reflective: boolean }) {
         <group key={x} position={[x, 0, 17]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
             <planeGeometry args={[12, 24]} />
-            <meshStandardMaterial color="#a9dcda" roughness={0.03} metalness={0.95} envMapIntensity={1.4} />
+            <meshStandardMaterial color="#7fc4c6" roughness={0.03} metalness={0.95} envMapIntensity={1.6} />
           </mesh>
           <mesh position={[0, 0.03, 0]}>
             <boxGeometry args={[12.5, 0.1, 24.5]} />
@@ -385,7 +389,7 @@ export function Restaurant({ reflective }: { reflective: boolean }) {
         <planeGeometry args={[W * 2, D]} />
         {reflective ? (
           <MeshReflectorMaterial
-            color="#eef2f2"
+            color="#d9e1e2"
             roughness={0.35}
             metalness={0.2}
             mirror={0.55}
@@ -396,7 +400,7 @@ export function Restaurant({ reflective }: { reflective: boolean }) {
             depthScale={0}
           />
         ) : (
-          <meshStandardMaterial color="#eef2f2" roughness={0.12} metalness={0.35} envMapIntensity={1.2} />
+          <meshStandardMaterial color="#d9e1e2" roughness={0.1} metalness={0.45} envMapIntensity={1.3} />
         )}
       </mesh>
 
