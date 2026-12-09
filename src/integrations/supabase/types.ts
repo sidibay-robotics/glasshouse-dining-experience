@@ -26,6 +26,7 @@ export type Database = {
           message: string
           phone: string
           status: string
+          status_updated_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -39,6 +40,7 @@ export type Database = {
           message: string
           phone?: string
           status?: string
+          status_updated_at?: string | null
         }
         Update: {
           created_at?: string
@@ -51,12 +53,59 @@ export type Database = {
           message?: string
           phone?: string
           status?: string
+          status_updated_at?: string | null
         }
         Relationships: []
+      }
+      notification_log: {
+        Row: {
+          audience: string
+          channel: string
+          created_at: string
+          detail: string
+          event: string
+          id: string
+          order_id: string
+          outcome: string
+          recipient: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience: string
+          channel: string
+          created_at?: string
+          detail?: string
+          event: string
+          id?: string
+          order_id: string
+          outcome: string
+          recipient?: string
+        }
+        Update: {
+          audience?: string
+          channel?: string
+          created_at?: string
+          detail?: string
+          event?: string
+          id?: string
+          order_id?: string
+          outcome?: string
+          recipient?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_log_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       orders: {
         Row: {
           address: string | null
+          client_token: string | null
           created_at: string
           currency: string
           customer_name: string
@@ -69,6 +118,8 @@ export type Database = {
           phone: string
           reference: string
           status: string
+          status_reason: string | null
+          status_updated_at: string | null
           subtotal_cents: number
           tax_cents: number
           total_cents: number
@@ -76,6 +127,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          client_token?: string | null
           created_at?: string
           currency: string
           customer_name: string
@@ -88,12 +140,15 @@ export type Database = {
           phone: string
           reference: string
           status?: string
+          status_reason?: string | null
+          status_updated_at?: string | null
           subtotal_cents: number
           tax_cents: number
           total_cents: number
         }
         Update: {
           address?: string | null
+          client_token?: string | null
           created_at?: string
           currency?: string
           customer_name?: string
@@ -106,6 +161,8 @@ export type Database = {
           phone?: string
           reference?: string
           status?: string
+          status_reason?: string | null
+          status_updated_at?: string | null
           subtotal_cents?: number
           tax_cents?: number
           total_cents?: number
@@ -126,6 +183,7 @@ export type Database = {
           seating: string
           special_requests: string
           status: string
+          status_updated_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -141,6 +199,7 @@ export type Database = {
           seating?: string
           special_requests?: string
           status?: string
+          status_updated_at?: string | null
         }
         Update: {
           created_at?: string
@@ -155,6 +214,91 @@ export type Database = {
           seating?: string
           special_requests?: string
           status?: string
+          status_updated_at?: string | null
+        }
+        Relationships: []
+      }
+      restaurant_settings: {
+        Row: {
+          address_lines: string[] | null
+          collection_info: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          delivery_info: string | null
+          hours: Json | null
+          id: boolean
+          name: string | null
+          notification_email: string | null
+          updated_at: string
+          whatsapp_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_lines?: string[] | null
+          collection_info?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          delivery_info?: string | null
+          hours?: Json | null
+          id?: boolean
+          name?: string | null
+          notification_email?: string | null
+          updated_at?: string
+          whatsapp_number?: string | null
+        }
+        Update: {
+          address_lines?: string[] | null
+          collection_info?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          delivery_info?: string | null
+          hours?: Json | null
+          id?: boolean
+          name?: string | null
+          notification_email?: string | null
+          updated_at?: string
+          whatsapp_number?: string | null
+        }
+        Relationships: []
+      }
+      staff_invites: {
+        Row: {
+          created_at: string
+          email: string
+          invited_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          invited_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          invited_by?: string | null
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
         }
         Relationships: []
       }
@@ -163,10 +307,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -293,6 +443,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin"],
+    },
   },
 } as const

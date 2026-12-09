@@ -8,6 +8,13 @@
       "when": 1796672275487,
       "tag": "0000_create_orders_reservations_enquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796819201788,
+      "tag": "0001_staff_dashboard_roles_settings_notifications",
+      "breakpoints": true
     }
   ]
 }
