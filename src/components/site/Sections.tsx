@@ -444,30 +444,80 @@ export function Policies() {
 
 export function Footer() {
   return (
-    <footer className="border-t bg-secondary px-4 py-14 sm:px-8">
-      <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div>
-          <div className="flex items-center gap-3 text-primary">
-            <BrandMark />
-            <span className="font-display text-2xl tracking-[0.3em] text-foreground">{site.name}</span>
+    <footer className="bg-[#171d19] px-5 pb-8 pt-20 text-[#f4f1e8] sm:px-10">
+      <div className="mx-auto max-w-7xl">
+        <div className="grid gap-14 border-b border-white/15 pb-14 md:grid-cols-[1.3fr_1fr] md:gap-20">
+          <div>
+            <div className="flex items-center gap-3">
+              <BrandMark className="size-9 text-[#d5c9a9]" />
+              <span className="font-display text-3xl tracking-[0.28em]">
+                {site.name}
+              </span>
+            </div>
+
+            <p className="mt-5 font-display text-xl tracking-[0.2em] text-[#d5c9a9] uppercase">
+              {site.tagline}
+            </p>
+
+            <p className="mt-6 max-w-md text-sm leading-8 text-white/60">
+              A considered approach to dining, bringing together thoughtful
+              cooking, distinctive architecture and memorable experiences.
+            </p>
+
+            <a
+              href="#top"
+              className="mt-8 inline-flex items-center gap-3 text-xs tracking-[0.2em] text-[#d5c9a9] uppercase transition-colors hover:text-white"
+            >
+              Back to the beginning
+              <span aria-hidden="true">↑</span>
+            </a>
           </div>
-          <p className="mt-2 font-display text-lg tracking-[0.2em] text-primary uppercase">{site.tagline}</p>
-          <p className="mt-4 max-w-sm text-sm text-muted-foreground">
-            Menu, prices, contact details and policies on this site are editable demonstration content.
+
+          <div>
+            <p className="mb-6 text-[10px] tracking-[0.3em] text-[#d5c9a9] uppercase">
+              Explore AURELLE
+            </p>
+
+            <nav
+              aria-label="Footer navigation"
+              className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3"
+            >
+              {NAV.map((item) => (
+                <Link
+                  key={item.hash}
+                  to="/"
+                  hash={item.hash}
+                  className="text-sm text-white/65 transition-colors hover:text-white"
+                >
+                  {item.label}
+                </Link>
+              ))}
+
+              <Link
+                to="/checkout"
+                className="text-sm text-white/65 transition-colors hover:text-white"
+              >
+                Checkout
+              </Link>
+            </nav>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between gap-4 pt-7 text-xs text-white/40 sm:flex-row sm:items-center">
+          <p>
+            © {new Date().getFullYear()} {site.name}. All rights reserved.
+          </p>
+
+          <p className="tracking-[0.18em] uppercase">
+            Dining · Architecture · Experience
           </p>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-          {NAV.map((n) => (
-            <Link key={n.hash} to="/" hash={n.hash} className="text-muted-foreground transition-colors hover:text-primary">
-              {n.label}
-            </Link>
-          ))}
-          <Link to="/checkout" className="text-muted-foreground transition-colors hover:text-primary">
-            Checkout
-          </Link>
-        </nav>
+
+        <p className="mt-5 text-[10px] leading-6 text-white/35">
+          Demonstration website. Menu, prices, contact details and policies
+          should be verified before commercial use.
+        </p>
       </div>
-      <p className="mx-auto mt-10 max-w-7xl text-xs text-muted-foreground">© {site.name}. All rights reserved.</p>
     </footer>
   );
 }
