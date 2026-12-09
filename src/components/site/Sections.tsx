@@ -31,34 +31,53 @@ function Demo({ children }: { children: string }) {
 
 export function About() {
   const facts = [
-    ["Glass pavilion", "A single hall wrapped in floor-to-ceiling glass beneath a floating roof."],
-    ["One central table", "The room is arranged around a round table under an open oculus."],
-    ["Charcoal & dough", "A kitchen built around a charcoal grill and a slow-proved dough room."],
+    ["Architecture", "A glass pavilion designed around light, space and reflection."],
+    ["Atmosphere", "An intimate setting for memorable meals and meaningful moments."],
+    ["Cuisine", "Modern cooking inspired by thoughtful ingredients and presentation."],
   ] as const;
+
   return (
-    <section id="about" className="surface-pearl px-4 py-24 sm:px-8">
-      <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-2 lg:items-center">
+    <section id="about" className="relative overflow-hidden bg-[#f2f0e9] px-5 py-28 text-[#202720] sm:px-10 lg:py-36">
+      <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
-          <Heading
-            eyebrow="About the restaurant"
-            title="Architecture you can taste"
-            text={`${site.name} is a restaurant concept where the building is part of the meal: light, reflection and calm, with a menu of confident modern cooking.`}
-          />
-          <dl className="mt-10 grid gap-6 sm:grid-cols-3">
-            {facts.map(([k, v]) => (
-              <div key={k} className="border-t border-primary/30 pt-4">
-                <dt className="font-display text-2xl">{k}</dt>
-                <dd className="mt-2 text-sm text-muted-foreground">{v}</dd>
+          <p className="text-xs tracking-[0.35em] text-primary uppercase">
+            The AURELLE philosophy
+          </p>
+          <h2 className="mt-6 font-display text-5xl leading-[1.05] sm:text-7xl">
+            More than a meal.
+            <span className="block italic text-primary">An experience.</span>
+          </h2>
+          <p className="mt-7 max-w-xl text-base leading-8 text-[#626960]">
+            AURELLE brings together considered architecture, inviting
+            atmosphere and modern cooking. A place to discover new flavours,
+            share good company and enjoy every detail.
+          </p>
+
+          <div className="mt-12 grid gap-7 sm:grid-cols-3">
+            {facts.map(([title, description]) => (
+              <div key={title} className="border-t border-[#b8b9ad] pt-5">
+                <h3 className="font-display text-2xl">{title}</h3>
+                <p className="mt-3 text-sm leading-6 text-[#73796f]">
+                  {description}
+                </p>
               </div>
             ))}
-          </dl>
-          <Demo>Concept description for demonstration; replace with the restaurant's own story.</Demo>
+          </div>
+          <Demo>Restaurant concept description; replace with the venue's own story.</Demo>
         </div>
+
         <div className="relative">
-          <img src={dining} alt="The dining hall with glass walls and round tables" width={1400} height={875} loading="lazy" className="rounded-[2rem] object-cover shadow-glass" />
-          <div className="glass absolute -bottom-6 left-6 hidden rounded-2xl p-5 sm:block">
-            <p className="eyebrow">Open daily</p>
-            <p className="mt-1 font-display text-2xl">From 12:00</p>
+          <img
+            src={dining}
+            alt="AURELLE dining room"
+            loading="lazy"
+            className="aspect-[4/5] w-full rounded-[2rem] object-cover shadow-2xl"
+          />
+          <div className="absolute -bottom-7 -left-3 rounded-2xl bg-[#202720] px-7 py-6 text-white shadow-xl sm:-left-8">
+            <p className="text-[10px] tracking-[0.3em] text-white/60 uppercase">
+              Discover the difference
+            </p>
+            <p className="mt-2 font-display text-2xl">Designed to linger.</p>
           </div>
         </div>
       </div>
@@ -74,31 +93,79 @@ const OFFERS = [
 
 export function Offers() {
   const featured = menu.filter((m) => m.featured);
+
   return (
-    <section id="offers" className="px-4 py-24 sm:px-8">
+    <section id="offers" className="bg-[#e9e8df] px-5 py-28 sm:px-10 lg:py-36">
       <div className="mx-auto max-w-7xl">
-        <Heading eyebrow="Special offers" title="This season" />
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {OFFERS.map((o) => (
-            <article key={o.title} className="surface-pearl relative overflow-hidden rounded-3xl border border-white/70 p-7 shadow-soft">
-              <Sparkles className="size-5 text-primary" />
-              <h3 className="mt-4 text-3xl">{o.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{o.detail}</p>
-              <p className="mt-6 font-display text-4xl text-primary">{o.price}</p>
-              <p className="mt-1 text-xs tracking-widest text-muted-foreground uppercase">{o.when}</p>
+        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div>
+            <p className="text-xs tracking-[0.35em] text-primary uppercase">
+              Thoughtfully selected
+            </p>
+            <h2 className="mt-4 font-display text-5xl sm:text-7xl">
+              Special moments.
+            </h2>
+          </div>
+          <p className="max-w-sm text-sm leading-7 text-muted-foreground">
+            Discover seasonal experiences and selections created to make
+            every visit a little more memorable.
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {OFFERS.map((offer, index) => (
+            <article
+              key={offer.title}
+              className="group relative flex min-h-72 flex-col justify-between overflow-hidden rounded-[1.75rem] bg-[#202720] p-8 text-white transition-transform duration-500 hover:-translate-y-2"
+            >
+              <div className="absolute -right-12 -top-12 size-44 rounded-full border border-white/10 transition-transform duration-700 group-hover:scale-125" />
+              <div className="relative">
+                <span className="text-xs tracking-[0.3em] text-white/50">
+                  0{index + 1} / EXPERIENCE
+                </span>
+                <Sparkles className="mt-7 size-5 text-[#d3c5a2]" />
+                <h3 className="mt-5 font-display text-3xl">{offer.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-white/65">
+                  {offer.detail}
+                </p>
+              </div>
+              <div className="relative mt-9 border-t border-white/15 pt-5">
+                <p className="font-display text-4xl text-[#d3c5a2]">
+                  {offer.price}
+                </p>
+                <p className="mt-2 text-[10px] tracking-[0.2em] text-white/50 uppercase">
+                  {offer.when}
+                </p>
+              </div>
             </article>
           ))}
         </div>
-        <Demo>Sample promotions shown for information: they are not applied to the basket automatically.</Demo>
 
-        <div className="mt-16 flex items-center gap-4">
-          <h3 className="text-3xl">Featured dishes</h3>
-          <div className="hairline flex-1" />
-        </div>
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((m) => (
-            <DishCard key={m.id} item={m} />
-          ))}
+        <Demo>Sample promotions and prices; confirm availability with the restaurant.</Demo>
+
+        <div className="mt-24">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-xs tracking-[0.3em] text-primary uppercase">
+                From our kitchen
+              </p>
+              <h3 className="mt-3 font-display text-4xl sm:text-5xl">
+                Featured dishes
+              </h3>
+            </div>
+            <a
+              href="#menu"
+              className="hidden text-sm text-primary underline-offset-4 hover:underline sm:block"
+            >
+              Explore full menu ↗
+            </a>
+          </div>
+
+          <div className="mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((item) => (
+              <DishCard key={item.id} item={item} />
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -110,7 +177,7 @@ export function Ordering() {
   return (
     <section id="order" className="surface-pearl px-4 py-24 sm:px-8">
       <div className="mx-auto max-w-7xl">
-        <Heading eyebrow="Online ordering" title="Delivery or collection" text="Build your basket from the 3D table or the menu, tailor each dish, then send your order to the restaurant." />
+        <Heading eyebrow="Online ordering" title="Delivery or collection" text="Explore the menu, personalise your dishes, build your basket and send your order to the restaurant." />
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           <div className="glass rounded-3xl p-7">
             <Store className="size-6 text-primary" />
@@ -177,15 +244,47 @@ const GALLERY = [
 
 export function Gallery() {
   return (
-    <section id="gallery" className="surface-pearl px-4 py-24 sm:px-8">
+    <section id="gallery" className="bg-[#202720] px-5 py-28 text-white sm:px-10 lg:py-36">
       <div className="mx-auto max-w-7xl">
-        <Heading eyebrow="Gallery" title="Light, glass, table" />
-        <div className="mt-10 grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[13rem] sm:grid-cols-3 lg:grid-cols-4">
-          {GALLERY.map((g) => (
-            <img key={g.alt} src={g.src} alt={g.alt} loading="lazy" decoding="async" className={`size-full rounded-3xl object-cover shadow-soft ${g.span}`} />
+        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div>
+            <p className="text-xs tracking-[0.35em] text-[#d3c5a2] uppercase">
+              A visual introduction
+            </p>
+            <h2 className="mt-4 font-display text-5xl sm:text-7xl">
+              The art of atmosphere.
+            </h2>
+          </div>
+          <p className="max-w-sm text-sm leading-7 text-white/55">
+            A glimpse into the spaces, details and dishes that define
+            the AURELLE experience.
+          </p>
+        </div>
+
+        <div className="mt-12 grid auto-rows-[13rem] grid-cols-2 gap-3 sm:auto-rows-[18rem] sm:grid-cols-3 lg:grid-cols-4">
+          {GALLERY.map((item, index) => (
+            <div
+              key={item.alt}
+              className={`group relative overflow-hidden rounded-2xl ${item.span}`}
+            >
+              <img
+                src={item.src}
+                alt={item.alt}
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-80" />
+              <span className="absolute bottom-4 left-4 text-[10px] tracking-[0.2em] text-white/85 uppercase">
+                AURELLE / 0{index + 1}
+              </span>
+            </div>
           ))}
         </div>
-        <Demo>Concept imagery created for this demonstration, not photographs of an existing venue.</Demo>
+
+        <p className="mt-6 text-xs text-white/40">
+          Concept imagery for this demonstration, not verified photographs of an existing venue.
+        </p>
       </div>
     </section>
   );
@@ -291,12 +390,12 @@ export function Contact() {
 }
 
 const FAQS = [
-  ["How does the 3D table work?", "Scroll through the restaurant until you reach the central table. Drag sideways to turn it, tap a dish to see its details, then add it to your basket."],
+  ["How do I choose my dishes?", "Explore the menu, open a dish to see its details, customise your selections and add your choices to your basket."],
   ["Is my order paid for online?", "No. Online payment is not connected. Sending an order saves it for the restaurant, and payment is arranged with them."],
   ["Is my table confirmed when I send a booking request?", "Not yet. The form saves your request; the restaurant confirms availability with you directly."],
   ["Can I change a dish?", "Yes. Choose Customise on any dish to pick sizes, extras, sides, sauces and add special instructions. Prices update as you choose."],
   ["Where do I find allergen information?", "Every dish lists its ingredients, allergens and dietary labels. The current menu is demonstration content, so always check with the restaurant."],
-  ["The 3D scene is slow on my device. What can I do?", "The site automatically uses a lighter 3D mode on phones and less powerful devices, and switches to photographs if 3D is not supported."],
+  ["Can I browse the restaurant on my phone?", "YES. The website is designed to adapt to phones, tablets and desktop screems."],
 ] as const;
 
 export function Faq() {
