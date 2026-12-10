@@ -10,13 +10,14 @@ export const orderSchema = z
     email: z.string().trim().email("Enter a valid email").max(200),
     address: text(300),
     notes: text(500),
+    clientToken: z.string().uuid().optional(),
     lines: z
       .array(
         z.object({
           itemId: text(60),
           quantity: z.number().int().min(1).max(50),
-          selections: z.record(z.string().max(40), z.array(z.string().max(40)).max(12)),
-          note: text(300),
+          selections: z.record(z.string().max(40), z.array(z.string().max(40)).max(12)).default({}),
+          note: text(300).default(""),
         }),
       )
       .min(1, "Your basket is empty")
