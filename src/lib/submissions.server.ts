@@ -1,4 +1,39 @@
-export async function saveOrder(input: OrderInput): Promise<SaveResult> {
+
+import { findItem } from "./menu";
+import {
+  describeSelections,
+  orderTotals,
+  unitPrice,
+  type BasketLine,
+} from "./pricing";
+import { site } from "./site";
+import type {
+  EnquiryInput,
+  OrderInput,
+  ReservationInput,
+} from "./submissions.schema";
+
+export type SaveResult =
+  | { ok: true; reference: string }
+  | { ok: false; error: string };
+
+function reference(prefix: string): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  let out = "";
+
+  for (const b of bytes) {
+    out += alphabet[b % alphabet.length];
+  }
+
+  return `${prefix}-${out}`;
+}
+
+const FAILED = "We couldn't save this just now. Please try again.";
+
+export async function saveOrder(
+  input: OrderInput,
+): Promise<SaveResult> {
   // Prices are always recalculated here from the menu.
   const lines: BasketLine[] = [];
   const items = [];
@@ -49,6 +84,7 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
     "@/integrations/supabase/client.server"
   );
 
+  // Check whether this checkout has already been saved.
   if (input.clientToken) {
     const { data: existingOrder, error: lookupError } = await supabaseAdmin
       .from("orders")
@@ -62,7 +98,10 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
     }
 
     if (existingOrder) {
-      return { ok: true, reference: existingOrder.reference };
+      return {
+        ok: true,
+        reference: existingOrder.reference,
+      };
     }
   }
 
@@ -84,6 +123,7 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
   });
 
   if (error) {
+    // Handle a duplicate submission that reached the database concurrently.
     if (error.code === "23505" && input.clientToken) {
       const { data: existingOrder } = await supabaseAdmin
         .from("orders")
@@ -92,7 +132,10 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
         .maybeSingle();
 
       if (existingOrder) {
-        return { ok: true, reference: existingOrder.reference };
+        return {
+          ok: true,
+          reference: existingOrder.reference,
+        };
       }
     }
 
@@ -101,4 +144,69 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
   }
 
   return { ok: true, reference: ref };
+}
+
+export async function saveReservation(
+  input: ReservationInput,
+): Promise<SaveResult> {
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (input.date < today) {
+    return {
+      ok: false,
+      error: "Choose a date from today onwards.",
+    };
+  }
+
+  const ref = reference("TBL");
+
+  const { supabaseAdmin } = await import(
+    "@/integrations/supabase/client.server"
+  );
+
+  const { error } = await supabaseAdmin
+    .from("reservation_requests")
+    .insert({
+      reference: ref,
+      requested_date: input.date,
+      requested_time: input.time,
+      guests: input.guests,
+      seating: input.seating || "No preference",
+      special_requests: input.requests,
+      customer_name: input.name,
+      email: input.email,
+      phone: input.phone,
+    });
+
+  if (error) {
+    console.error("reservation insert failed", error.message);
+    return { ok: false, error: FAILED };
+  }
+
+  return { ok: true, reference: ref };
+}
+
+export async function saveEnquiry(
+  input: EnquiryInput,
+): Promise<SaveResult> {
+  const { supabaseAdmin } = await import(
+    "@/integrations/supabase/client.server"
+  );
+
+  const { error } = await supabaseAdmin.from("enquiries").insert({
+    kind: input.kind,
+    customer_name: input.name,
+    email: input.email,
+    phone: input.phone,
+    event_date: input.eventDate || null,
+    guests: input.guests || null,
+    message: input.message,
+  });
+
+  if (error) {
+    console.error("enquiry insert failed", error.message);
+    return { ok: false, error: FAILED };
+  }
+
+  return { ok: true, reference: reference("ENQ") };
 }
