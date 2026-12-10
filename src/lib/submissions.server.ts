@@ -39,8 +39,25 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
   const totals = orderTotals(lines, findItem, input.mode, site);
   const ref = reference("AUR");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (input.clientToken) {
+  const { data: existingOrder, error: lookupError } = await supabaseAdmin
+    .from("orders")
+    .select("reference")
+    .eq("client_token", input.clientToken)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("order lookup failed", lookupError.message);
+    return { ok: false, error: FAILED };
+  }
+
+  if (existingOrder) {
+    return { ok: true, reference: existingOrder.reference };
+  }
+}
   const { error } = await supabaseAdmin.from("orders").insert({
     reference: ref,
+    client_token: input.clientToken ?? null,
     mode: input.mode,
     customer_name: input.name,
     phone: input.phone,
@@ -55,12 +72,21 @@ export async function saveOrder(input: OrderInput): Promise<SaveResult> {
     total_cents: totals.total,
   });
   if (error) {
-    console.error("order insert failed", error.message);
-    return { ok: false, error: FAILED };
-  }
-  return { ok: true, reference: ref };
-}
+  if (error.code === "23505" && input.clientToken) {
+    const { data: existingOrder } = await supabaseAdmin
+      .from("orders")
+      .select("reference")
+      .eq("client_token", input.clientToken)
+      .maybeSingle();
 
+    if (existingOrder) {
+      return { ok: true, reference: existingOrder.reference };
+    }
+  }
+
+  console.error("order insert failed", error.message);
+  return { ok: false, error: FAILED };
+}
 export async function saveReservation(input: ReservationInput): Promise<SaveResult> {
   const today = new Date().toISOString().slice(0, 10);
   if (input.date < today) return { ok: false, error: "Choose a date from today onwards." };
