@@ -50,7 +50,6 @@ function Checkout() {
     note: note ?? "",
   })),
  });
-
   const mutation = useMutation({
     mutationFn: (data: OrderInput) => send({ data }),
     onSuccess: (result) => {
