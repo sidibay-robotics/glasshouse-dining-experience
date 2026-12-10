@@ -124,6 +124,5 @@ export async function saveEnquiry(input: EnquiryInput): Promise<SaveResult> {
   if (error) {
     console.error("enquiry insert failed", error.message);
     return { ok: false, error: FAILED };
-  }
-  return { ok: true, reference: "" };
-}
+    return { ok: true, reference: ref };
+ }
