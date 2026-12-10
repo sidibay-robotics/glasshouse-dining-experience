@@ -33,23 +33,31 @@ function Checkout() {
   const basket = useBasket();
   const send = useServerFn(submitOrder);
   const [details, setDetails] = useState({ name: "", phone: "", email: "", address: "", notes: "" });
+  const [clientToken, setClientToken] = useState(() => crypto.randomUUID());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [reviewing, setReviewing] = useState(false);
   const [sent, setSent] = useState<{ reference: string; total: number; mode: string } | null>(null);
   const set = (key: keyof typeof details, value: string) => setDetails((d) => ({ ...d, [key]: value }));
 
   const payload = (): OrderInput => ({
-    mode: basket.mode,
-    ...details,
-    lines: basket.lines.map(({ itemId, quantity, selections, note }) => ({ itemId, quantity, selections, note })),
-  });
+  mode: basket.mode,
+  ...details,
+  clientToken,
+  lines: basket.lines.map(({ itemId, quantity, selections, note }) => ({
+    itemId,
+    quantity,
+    selections: selections ?? {},
+    note: note ?? "",
+  })),
+ });
 
   const mutation = useMutation({
     mutationFn: (data: OrderInput) => send({ data }),
     onSuccess: (result) => {
       if (result.ok) {
         setSent({ reference: result.reference, total: basket.totals.total, mode: basket.mode });
-        basket.clear();
+         basket.clear();
+        setClientToken(crypto.randomUUID());
       }
     },
   });
