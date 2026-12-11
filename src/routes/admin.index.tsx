@@ -1,24 +1,39 @@
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { getAdminAccess, listOrders, setOrderStatus } from "@/lib/admin.functions";
-import type { AdminOrder } from "@/lib/admin.types";
-import { ORDER_LABEL, ORDER_NEXT, type OrderStatus, needsReason } from "@/lib/order-status";
-import { 
-  Search, 
-  RefreshCw, 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Clock, 
-  Utensils, 
-  Calendar, 
-  MessageSquare, 
-  LogOut, 
-  CheckCircle2, 
+import {
+  getAdminAccess,
+  listOrders,
+  setOrderStatus,
+  listReservations,
+  setReservationStatus
+} from "@/lib/admin.functions";
+import type { AdminOrder, AdminReservation } from "@/lib/admin.types";
+import {
+  ORDER_LABEL,
+  ORDER_NEXT,
+  type OrderStatus,
+  needsReason,
+  type ReservationStatus
+} from "@/lib/order-status";
+import {
+  Search,
+  RefreshCw,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  Utensils,
+  Calendar,
+  MessageSquare,
+  LogOut,
+  CheckCircle2,
   AlertCircle,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Users,
+  Check,
+  X
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
@@ -58,6 +73,13 @@ function AdminDashboard() {
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Reservations State
+  const [reservations, setReservations] = useState<AdminReservation[]>([]);
+  const [resLoading, setResLoading] = useState(false);
+  const [resFilter, setResFilter] = useState<"all" | "pending" | "accepted" | "declined">("all");
+  const [resSearch, setResSearch] = useState("");
+  const [resActionLoading, setResActionLoading] = useState<string | null>(null);
+
   // Load orders from server function
   async function loadOrders(silent = false) {
     if (!silent) setLoading(true);
@@ -82,12 +104,55 @@ function AdminDashboard() {
     }
   }
 
+  // Load reservations from server
+  async function loadReservations(silent = false) {
+    if (!silent) setResLoading(true);
+    try {
+      const data = await listReservations();
+      setReservations(data || []);
+    } catch (err: any) {
+      console.error("Failed to load reservations:", err);
+    } finally {
+      setResLoading(false);
+    }
+  }
+
+  // Handle Reservation status updates
+  async function handleReservationStatus(res: AdminReservation, nextStatus: ReservationStatus) {
+    setResActionLoading(res.id);
+    setActionError(null);
+    try {
+      const resResult = await setReservationStatus({
+        data: {
+          id: res.id,
+          from: res.status,
+          to: nextStatus,
+        },
+      });
+      if (resResult.ok) {
+        setReservations((prev) =>
+          prev.map((r) => (r.id === res.id ? { ...r, status: nextStatus } : r))
+        );
+      } else {
+        setActionError(resResult.error);
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to update reservation");
+    } finally {
+      setResActionLoading(null);
+    }
+  }
+
   // Initial load + periodic poll every 20 seconds
   useEffect(() => {
     loadOrders();
+    loadReservations(true);
+
     const interval = setInterval(() => {
       loadOrders(true);
+      loadReservations(true);
     }, 20000);
+
     return () => clearInterval(interval);
   }, []);
 
@@ -96,7 +161,7 @@ function AdminDashboard() {
     let reason = "";
     if (needsReason(to)) {
       const entered = window.prompt(`Reason for marking order as ${ORDER_LABEL[to]}:`, "Kitchen request");
-      if (entered === null) return; // user cancelled prompt
+      if (entered === null) return;
       if (entered.trim().length < 3) {
         alert("A brief reason (at least 3 characters) is required.");
         return;
@@ -154,6 +219,23 @@ function AdminDashboard() {
 
   const newOrdersCount = orders.filter((o) => o.status === "new").length;
 
+  const pendingResCount = reservations.filter((r) => r.status === "pending").length;
+
+  const filteredReservations = useMemo(() => {
+    return reservations.filter((r) => {
+      const matchesFilter = resFilter === "all" || r.status === resFilter;
+      const q = resSearch.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        r.reference.toLowerCase().includes(q) ||
+        r.customerName.toLowerCase().includes(q) ||
+        r.phone.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q) ||
+        r.date.includes(q);
+      return matchesFilter && matchesSearch;
+    });
+  }, [reservations, resFilter, resSearch]);
+
   return (
     <main className="min-h-screen bg-[#101713] text-white">
       {/* Top Header */}
@@ -173,12 +255,15 @@ function AdminDashboard() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={() => loadOrders()}
-            disabled={isRefreshing}
+            onClick={() => {
+              if (activeTab === "reservations") loadReservations();
+              else loadOrders();
+            }}
+            disabled={isRefreshing || resLoading}
             className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10 disabled:opacity-50 transition"
             title="Refresh feed"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#c5a77a]" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing || resLoading ? "animate-spin text-[#c5a77a]" : ""}`} />
             Refresh
           </button>
 
@@ -214,7 +299,10 @@ function AdminDashboard() {
           </button>
 
           <button
-            onClick={() => setActiveTab("reservations")}
+            onClick={() => {
+              setActiveTab("reservations");
+              loadReservations();
+            }}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
               activeTab === "reservations"
                 ? "bg-[#c5a77a] text-black shadow-sm"
@@ -223,6 +311,13 @@ function AdminDashboard() {
           >
             <Calendar className="h-4 w-4" />
             Reservations
+            {pendingResCount > 0 && (
+              <span className={`ml-1 rounded-full px-2 py-0.2 text-[11px] font-bold ${
+                activeTab === "reservations" ? "bg-black text-[#c5a77a]" : "bg-amber-400 text-black"
+              }`}>
+                {pendingResCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -302,7 +397,7 @@ function AdminDashboard() {
             ) : (
               <div className="grid gap-4">
                 {filteredOrders.map((order) => {
-                  const isExpanded = expandedOrders[order.id] ?? true; // default expanded
+                  const isExpanded = expandedOrders[order.id] ?? true;
                   const statusStyle = STATUS_THEME[order.status] || STATUS_THEME.new;
                   const allowedNext = ORDER_NEXT[order.status] || [];
                   const isBusy = actionInProgress === order.id;
@@ -520,14 +615,177 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab 2: RESERVATIONS PLACEHOLDER */}
+        {/* Tab 2: RESERVATIONS DESK */}
         {activeTab === "reservations" && (
-          <div className="mt-8 rounded-xl border border-white/10 bg-[#19221c] p-10 text-center">
-            <Calendar className="mx-auto h-8 w-8 text-[#c5a77a] mb-3" />
-            <h3 className="text-base font-medium text-white">Reservations Desk</h3>
-            <p className="mt-1 text-xs text-white/50">
-              Customer bookings management view is ready to be connected next.
-            </p>
+          <div className="mt-6 space-y-6">
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {(["all", "pending", "accepted", "declined"] as const).map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setResFilter(st)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
+                      resFilter === st
+                        ? "bg-white text-black font-semibold"
+                        : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {st === "all" ? "All Bookings" : st === "accepted" ? "Confirmed" : st}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+                <input
+                  type="text"
+                  value={resSearch}
+                  onChange={(e) => setResSearch(e.target.value)}
+                  placeholder="Search guest, date, phone..."
+                  className="w-full sm:w-64 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-9 pr-3 text-xs text-white placeholder-white/40 focus:border-[#c5a77a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Reservations List */}
+            {resLoading && reservations.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
+                Loading reservations...
+              </div>
+            ) : filteredReservations.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center">
+                <Calendar className="mx-auto h-8 w-8 text-white/30 mb-3" />
+                <p className="text-sm text-white/60">No reservations found.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {filteredReservations.map((res) => {
+                  const isPending = res.status === "pending";
+                  const isAccepted = res.status === "accepted";
+                  const isDeclined = res.status === "declined";
+
+                  return (
+                    <article
+                      key={res.id}
+                      className="rounded-xl border border-white/10 bg-[#19221c] p-5 flex flex-col justify-between gap-4 transition hover:border-white/20"
+                    >
+                      {/* Top Row: Reference, Status & Timestamp */}
+                      <div>
+                        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                          <span className="font-mono text-xs font-semibold text-[#c5a77a]">
+                            {res.reference}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                              isPending
+                                ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                                : isAccepted
+                                ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                : "bg-rose-500/15 text-rose-400 border-rose-500/30"
+                            }`}
+                          >
+                            {isAccepted ? "Confirmed" : isDeclined ? "Declined" : "Pending Approval"}
+                          </span>
+                        </div>
+
+                        {/* Booking Details */}
+                        <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                          <div className="flex items-center gap-2 text-white/90">
+                            <Calendar className="h-3.5 w-3.5 text-[#c5a77a]" />
+                            <span className="font-medium">{res.date}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-white/90">
+                            <Clock className="h-3.5 w-3.5 text-[#c5a77a]" />
+                            <span>{res.time}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-white/80">
+                            <Users className="h-3.5 w-3.5 text-white/50" />
+                            <span>{res.guests} {res.guests === 1 ? "Guest" : "Guests"}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-white/80 capitalize">
+                            <Utensils className="h-3.5 w-3.5 text-white/50" />
+                            <span>{res.seating} seating</span>
+                          </div>
+                        </div>
+
+                        {/* Guest Contact */}
+                        <div className="mt-4 rounded-lg bg-black/25 p-3 text-xs space-y-1.5">
+                          <p className="font-medium text-white">{res.customerName}</p>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/60">
+                            <a
+                              href={`tel:${res.phone}`}
+                              className="flex items-center gap-1.5 hover:text-[#c5a77a]"
+                            >
+                              <Phone className="h-3 w-3" />
+                              {res.phone}
+                            </a>
+                            <a
+                              href={`mailto:${res.email}`}
+                              className="flex items-center gap-1.5 hover:text-[#c5a77a]"
+                            >
+                              <Mail className="h-3 w-3" />
+                              {res.email}
+                            </a>
+                          </div>
+
+                          {res.requests && (
+                            <div className="mt-2 pt-2 border-t border-white/5 text-[11px] text-[#c5a77a]/90">
+                              <span className="font-semibold text-white/50">Note: </span>
+                              "{res.requests}"
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Action Workflow Buttons */}
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2">
+                        {isPending && (
+                          <>
+                            <button
+                              onClick={() => handleReservationStatus(res, "declined")}
+                              disabled={resActionLoading === res.id}
+                              className="flex items-center gap-1 rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-50 transition"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              Decline
+                            </button>
+                            <button
+                              onClick={() => handleReservationStatus(res, "accepted")}
+                              disabled={resActionLoading === res.id}
+                              className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400 disabled:opacity-50 transition"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Confirm Booking
+                            </button>
+                          </>
+                        )}
+
+                        {isAccepted && (
+                          <button
+                            onClick={() => handleReservationStatus(res, "declined")}
+                            disabled={resActionLoading === res.id}
+                            className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white/50 hover:text-rose-300 hover:border-rose-500/30 transition"
+                          >
+                            Cancel / Decline
+                          </button>
+                        )}
+
+                        {isDeclined && (
+                          <button
+                            onClick={() => handleReservationStatus(res, "accepted")}
+                            disabled={resActionLoading === res.id}
+                            className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white/50 hover:text-emerald-300 hover:border-emerald-500/30 transition"
+                          >
+                            Re-accept
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
