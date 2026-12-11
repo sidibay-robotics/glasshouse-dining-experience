@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,9 +9,16 @@ import {
   listReservations,
   setReservationStatus,
   listEnquiries,
-  setEnquiryStatus
+  setEnquiryStatus,
+  getSettings,
+  saveSettings
 } from "@/lib/admin.functions";
-import type { AdminOrder, AdminReservation, AdminEnquiry } from "@/lib/admin.types";
+import type {
+  AdminOrder,
+  AdminReservation,
+  AdminEnquiry,
+  AdminSettings
+} from "@/lib/admin.types";
 import {
   ORDER_LABEL,
   ORDER_NEXT,
@@ -36,7 +44,11 @@ import {
   ChevronUp,
   Users,
   Check,
-  X
+  X,
+  Settings,
+  Plus,
+  Trash2,
+  Save
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
@@ -66,7 +78,10 @@ const STATUS_THEME: Record<OrderStatus, { bg: string; text: string; border: stri
 };
 
 function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<"orders" | "reservations" | "enquiries">("orders");
+  const [activeTab, setActiveTab] = useState<
+    "orders" | "reservations" | "enquiries" | "settings"
+  >("orders");
+
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -89,6 +104,13 @@ function AdminDashboard() {
   const [enqFilter, setEnqFilter] = useState<"all" | EnquiryStatus>("all");
   const [enqSearch, setEnqSearch] = useState("");
   const [enqActionLoading, setEnqActionLoading] = useState<string | null>(null);
+
+  // Restaurant Settings State
+  const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState("");
+  const [settingsError, setSettingsError] = useState("");
 
   // Load orders from server function
   async function loadOrders(silent = false) {
@@ -127,7 +149,7 @@ function AdminDashboard() {
     }
   }
 
-  // Load customer enquiries from the protected server function
+  // Load customer enquiries
   async function loadEnquiries(silent = false) {
     if (!silent) setEnqLoading(true);
     try {
@@ -138,6 +160,144 @@ function AdminDashboard() {
       setActionError(err.message || "Could not retrieve enquiries");
     } finally {
       setEnqLoading(false);
+    }
+  }
+
+  // Load restaurant settings
+  async function loadSettings() {
+    setSettingsLoading(true);
+    setSettingsError("");
+
+    try {
+      const data = await getSettings();
+      setSettings(data);
+    } catch (err: any) {
+      console.error("Failed to load restaurant settings:", err);
+      setSettingsError(err.message || "Could not load restaurant settings.");
+    } finally {
+      setSettingsLoading(false);
+    }
+  }
+
+  // Update a single settings field
+  function updateSetting<K extends keyof AdminSettings>(
+    key: K,
+    value: AdminSettings[K]
+  ) {
+    setSettings((current) => {
+      if (!current) return current;
+      return { ...current, [key]: value };
+    });
+    setSettingsMessage("");
+    setSettingsError("");
+  }
+
+  // Update an operating hours row
+  function updateHour(
+    index: number,
+    field: "days" | "time",
+    value: string
+  ) {
+    setSettings((current) => {
+      if (!current) return current;
+
+      const updatedHours = [...current.hours];
+      updatedHours[index] = {
+        ...updatedHours[index],
+        [field]: value,
+      };
+
+      return { ...current, hours: updatedHours };
+    });
+
+    setSettingsMessage("");
+    setSettingsError("");
+  }
+
+  // Add a new address line
+  function addAddressLine() {
+    setSettings((current) => {
+      if (!current || current.addressLines.length >= 6) return current;
+
+      return {
+        ...current,
+        addressLines: [...current.addressLines, ""],
+      };
+    });
+  }
+
+  // Remove an address line
+  function removeAddressLine(index: number) {
+    setSettings((current) => {
+      if (!current) return current;
+
+      return {
+        ...current,
+        addressLines: current.addressLines.filter((_, i) => i !== index),
+      };
+    });
+  }
+
+  // Add an operating hours row
+  function addHour() {
+    setSettings((current) => {
+      if (!current || current.hours.length >= 14) return current;
+
+      return {
+        ...current,
+        hours: [...current.hours, { days: "", time: "" }],
+      };
+    });
+  }
+
+  // Remove an operating hours row
+  function removeHour(index: number) {
+    setSettings((current) => {
+      if (!current) return current;
+
+      return {
+        ...current,
+        hours: current.hours.filter((_, i) => i !== index),
+      };
+    });
+  }
+
+  // Save restaurant settings
+  async function handleSaveSettings() {
+    if (!settings) return;
+
+    setSettingsSaving(true);
+    setSettingsMessage("");
+    setSettingsError("");
+
+    try {
+      const result = await saveSettings({
+        data: {
+          name: settings.name,
+          contactEmail: settings.contactEmail,
+          contactPhone: settings.contactPhone,
+          addressLines: settings.addressLines,
+          hours: settings.hours,
+          deliveryInfo: settings.deliveryInfo,
+          collectionInfo: settings.collectionInfo,
+          notificationEmail: settings.notificationEmail,
+          whatsappNumber: settings.whatsappNumber,
+        },
+      });
+
+      if (result.ok) {
+        // Reload saved data, then display the success message.
+        const updatedSettings = await getSettings();
+        setSettings(updatedSettings);
+        setSettingsMessage("Restaurant settings saved successfully.");
+      } else {
+        setSettingsError(result.error || "Could not save restaurant settings.");
+      }
+    } catch (err: any) {
+      console.error("Failed to save restaurant settings:", err);
+      setSettingsError(err.message || "An error occurred while saving settings.");
+    } finally {
+      setSettingsSaving(false);
     }
   }
 
@@ -330,13 +490,18 @@ function AdminDashboard() {
             onClick={() => {
               if (activeTab === "reservations") loadReservations();
               else if (activeTab === "enquiries") loadEnquiries();
+              else if (activeTab === "settings") loadSettings();
               else loadOrders();
             }}
-            disabled={isRefreshing || resLoading || enqLoading}
+            disabled={isRefreshing || resLoading || enqLoading || settingsLoading || settingsSaving}
             className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10 disabled:opacity-50 transition"
             title="Refresh feed"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing || resLoading || enqLoading ? "animate-spin text-[#c5a77a]" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${
+              isRefreshing || resLoading || enqLoading || settingsLoading
+                ? "animate-spin text-[#c5a77a]"
+                : ""
+            }`} />
             Refresh
           </button>
 
@@ -414,6 +579,21 @@ function AdminDashboard() {
               </span>
             )}
           </button>
+
+          <button
+            onClick={() => {
+              setActiveTab("settings");
+              if (!settings) loadSettings();
+            }}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "settings"
+                ? "bg-[#c5a77a] text-black shadow-sm"
+                : "text-white/60 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+            Settings
+          </button>
         </div>
 
         {/* Action Error Banner */}
@@ -424,12 +604,10 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab 1: LIVE ORDERS */}
+        {/* TAB 1: LIVE ORDERS */}
         {activeTab === "orders" && (
           <div className="mt-6 space-y-6">
-            {/* Search and Filters Bar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              {/* Quick Search */}
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
                 <input
@@ -441,7 +619,6 @@ function AdminDashboard() {
                 />
               </div>
 
-              {/* Status Filter Badges */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: "all", label: "All" },
@@ -467,7 +644,6 @@ function AdminDashboard() {
               </div>
             </div>
 
-            {/* Orders Feed */}
             {loading ? (
               <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/40">
                 <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#c5a77a] mb-2" />
@@ -490,7 +666,6 @@ function AdminDashboard() {
                       key={order.id}
                       className="rounded-xl border border-white/10 bg-[#19221c] p-5 shadow-lg transition hover:border-white/20"
                     >
-                      {/* Top Bar: Reference, Type, Timestamp, Status */}
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                         <div className="flex items-center gap-3">
                           <span className="font-mono text-base font-semibold text-[#c5a77a]">
@@ -526,7 +701,6 @@ function AdminDashboard() {
                         </div>
                       </div>
 
-                      {/* Customer & Location Strip */}
                       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/80">
                         <span className="font-medium text-white">{order.customerName}</span>
                         <a href={`tel:${order.phone}`} className="flex items-center gap-1.5 hover:text-[#c5a77a] transition">
@@ -545,10 +719,8 @@ function AdminDashboard() {
                         )}
                       </div>
 
-                      {/* Expandable Order Details */}
                       {isExpanded && (
                         <div className="mt-4 pt-3 border-t border-white/5 space-y-4">
-                          {/* Dish Items */}
                           <div className="rounded-lg bg-black/30 p-3 space-y-2">
                             <p className="text-[11px] uppercase tracking-wider text-white/40 font-medium">Order Items</p>
                             <div className="divide-y divide-white/5">
@@ -580,7 +752,6 @@ function AdminDashboard() {
                             </div>
                           </div>
 
-                          {/* Customer Special Instructions */}
                           {order.notes && (
                             <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
                               <span className="font-semibold block mb-0.5">Special Instructions:</span>
@@ -588,7 +759,6 @@ function AdminDashboard() {
                             </div>
                           )}
 
-                          {/* Rejection / Cancellation Reason if any */}
                           {order.statusReason && (
                             <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-300">
                               <span className="font-semibold block mb-0.5">Status Note:</span>
@@ -596,7 +766,6 @@ function AdminDashboard() {
                             </div>
                           )}
 
-                          {/* Financials & Action Buttons Bar */}
                           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                             <div className="text-xs text-white/60 space-x-3">
                               <span>Subtotal: ${(order.subtotalCents / 100).toFixed(2)}</span>
@@ -609,9 +778,7 @@ function AdminDashboard() {
                               </span>
                             </div>
 
-                            {/* Workflow Actions */}
                             <div className="flex items-center gap-2">
-                              {/* New -> Accept */}
                               {allowedNext.includes("accepted") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "accepted")}
@@ -622,7 +789,6 @@ function AdminDashboard() {
                                 </button>
                               )}
 
-                              {/* Accepted -> Preparing */}
                               {allowedNext.includes("preparing") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "preparing")}
@@ -633,7 +799,6 @@ function AdminDashboard() {
                                 </button>
                               )}
 
-                              {/* Preparing -> Ready */}
                               {allowedNext.includes("ready") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "ready")}
@@ -644,7 +809,6 @@ function AdminDashboard() {
                                 </button>
                               )}
 
-                              {/* Ready -> Dispatched */}
                               {allowedNext.includes("dispatched") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "dispatched")}
@@ -655,7 +819,6 @@ function AdminDashboard() {
                                 </button>
                               )}
 
-                              {/* Ready / Dispatched -> Completed */}
                               {allowedNext.includes("completed") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "completed")}
@@ -666,7 +829,6 @@ function AdminDashboard() {
                                 </button>
                               )}
 
-                              {/* Reject / Cancel button */}
                               {allowedNext.includes("rejected") && (
                                 <button
                                   onClick={() => handleStatusChange(order, "rejected")}
@@ -698,10 +860,9 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab 2: RESERVATIONS DESK */}
+        {/* TAB 2: RESERVATIONS DESK */}
         {activeTab === "reservations" && (
           <div className="mt-6 space-y-6">
-            {/* Filter & Search Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {(["all", "pending", "accepted", "declined"] as const).map((st) => (
@@ -731,7 +892,6 @@ function AdminDashboard() {
               </div>
             </div>
 
-            {/* Reservations List */}
             {resLoading && reservations.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
                 Loading reservations...
@@ -753,7 +913,6 @@ function AdminDashboard() {
                       key={res.id}
                       className="rounded-xl border border-white/10 bg-[#19221c] p-5 flex flex-col justify-between gap-4 transition hover:border-white/20"
                     >
-                      {/* Top Row: Reference, Status & Timestamp */}
                       <div>
                         <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                           <span className="font-mono text-xs font-semibold text-[#c5a77a]">
@@ -772,7 +931,6 @@ function AdminDashboard() {
                           </span>
                         </div>
 
-                        {/* Booking Details */}
                         <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                           <div className="flex items-center gap-2 text-white/90">
                             <Calendar className="h-3.5 w-3.5 text-[#c5a77a]" />
@@ -792,21 +950,14 @@ function AdminDashboard() {
                           </div>
                         </div>
 
-                        {/* Guest Contact */}
                         <div className="mt-4 rounded-lg bg-black/25 p-3 text-xs space-y-1.5">
                           <p className="font-medium text-white">{res.customerName}</p>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/60">
-                            <a
-                              href={`tel:${res.phone}`}
-                              className="flex items-center gap-1.5 hover:text-[#c5a77a]"
-                            >
+                            <a href={`tel:${res.phone}`} className="flex items-center gap-1.5 hover:text-[#c5a77a]">
                               <Phone className="h-3 w-3" />
                               {res.phone}
                             </a>
-                            <a
-                              href={`mailto:${res.email}`}
-                              className="flex items-center gap-1.5 hover:text-[#c5a77a]"
-                            >
+                            <a href={`mailto:${res.email}`} className="flex items-center gap-1.5 hover:text-[#c5a77a]">
                               <Mail className="h-3 w-3" />
                               {res.email}
                             </a>
@@ -821,7 +972,6 @@ function AdminDashboard() {
                         </div>
                       </div>
 
-                      {/* Action Workflow Buttons */}
                       <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2">
                         {isPending && (
                           <>
@@ -872,10 +1022,9 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab 3: CUSTOMER ENQUIRIES */}
+        {/* TAB 3: CUSTOMER ENQUIRIES */}
         {activeTab === "enquiries" && (
           <div className="mt-6 space-y-6">
-            {/* Enquiry filters and search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {(["all", "new", "read", "handled"] as const).map((status) => (
@@ -905,7 +1054,6 @@ function AdminDashboard() {
               </div>
             </div>
 
-            {/* Enquiries list */}
             {enqLoading && enquiries.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
                 Loading customer enquiries...
@@ -1009,6 +1157,365 @@ function AdminDashboard() {
                     </article>
                   );
                 })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: RESTAURANT SETTINGS */}
+        {activeTab === "settings" && (
+          <div className="mt-6 space-y-6">
+            <div>
+              <h2 className="text-xl font-serif text-white">Restaurant Settings</h2>
+              <p className="mt-1 text-sm text-white/50">
+                Manage the restaurant's public contact information, opening hours and notification destinations.
+              </p>
+            </div>
+
+            {settingsLoading && !settings ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
+                <RefreshCw className="mx-auto mb-3 h-6 w-6 animate-spin text-[#c5a77a]" />
+                Loading restaurant settings...
+              </div>
+            ) : settingsError && !settings ? (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5">
+                <p className="text-sm text-rose-300">{settingsError}</p>
+                <button
+                  onClick={loadSettings}
+                  className="mt-3 rounded-lg bg-white/10 px-4 py-2 text-xs text-white hover:bg-white/15"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : settings ? (
+              <div className="space-y-6">
+                {/* Restaurant identity */}
+                <section className="rounded-xl border border-white/10 bg-[#19221c] p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="rounded-lg bg-[#c5a77a]/10 p-2">
+                      <Utensils className="h-5 w-5 text-[#c5a77a]" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-white">Restaurant Information</h3>
+                      <p className="text-xs text-white/40">Basic business identity and contact details.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1.5 block text-xs text-white/60">Restaurant Name</span>
+                      <input
+                        value={settings.name}
+                        onChange={(e) => updateSetting("name", e.target.value)}
+                        maxLength={60}
+                        placeholder="AURELLE"
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="mb-1.5 flex items-center gap-2 text-xs text-white/60">
+                        <Mail className="h-3.5 w-3.5" /> Contact Email
+                      </span>
+                      <input
+                        type="email"
+                        value={settings.contactEmail}
+                        onChange={(e) => updateSetting("contactEmail", e.target.value)}
+                        placeholder="hello@restaurant.com"
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="mb-1.5 flex items-center gap-2 text-xs text-white/60">
+                        <Phone className="h-3.5 w-3.5" /> Contact Phone
+                      </span>
+                      <input
+                        value={settings.contactPhone}
+                        onChange={(e) => updateSetting("contactPhone", e.target.value)}
+                        maxLength={40}
+                        placeholder="+1 000 000 0000"
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                    </label>
+                  </div>
+                </section>
+
+                {/* Address */}
+                <section className="rounded-xl border border-white/10 bg-[#19221c] p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="rounded-lg bg-[#c5a77a]/10 p-2">
+                      <MapPin className="h-5 w-5 text-[#c5a77a]" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-white">Restaurant Address</h3>
+                      <p className="text-xs text-white/40">Add the address lines shown on the public website.</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {settings.addressLines.map((line, index) => (
+                      <div key={index} className="flex gap-2">
+                        <input
+                          value={line}
+                          onChange={(e) => {
+                            const updated = [...settings.addressLines];
+                            updated[index] = e.target.value;
+                            updateSetting("addressLines", updated);
+                          }}
+                          maxLength={120}
+                          placeholder={`Address line ${index + 1}`}
+                          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeAddressLine(index)}
+                          className="rounded-lg border border-rose-500/20 px-3 text-rose-300 hover:bg-rose-500/10"
+                          title="Remove address line"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+
+                    {settings.addressLines.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={addAddressLine}
+                        className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Address Line
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                {/* Opening hours */}
+                <section className="rounded-xl border border-white/10 bg-[#19221c] p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="rounded-lg bg-[#c5a77a]/10 p-2">
+                      <Clock className="h-5 w-5 text-[#c5a77a]" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-white">Operating Hours</h3>
+                      <p className="text-xs text-white/40">Set the days and times the restaurant operates.</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {settings.hours.map((hour, index) => (
+                      <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                        <input
+                          value={hour.days}
+                          onChange={(e) => updateHour(index, "days", e.target.value)}
+                          maxLength={60}
+                          placeholder="e.g. Monday – Friday"
+                          className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                        />
+                        <input
+                          value={hour.time}
+                          onChange={(e) => updateHour(index, "time", e.target.value)}
+                          maxLength={60}
+                          placeholder="e.g. 9:00 AM – 10:00 PM"
+                          className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeHour(index)}
+                          className="rounded-lg border border-rose-500/20 px-3 py-2 text-rose-300 hover:bg-rose-500/10"
+                          title="Remove hours row"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+
+                    {settings.hours.length < 14 && (
+                      <button
+                        type="button"
+                        onClick={addHour}
+                        className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/70 hover:bg-white/5"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Operating Hours
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                {/* Delivery and collection */}
+                <section className="rounded-xl border border-white/10 bg-[#19221c] p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="rounded-lg bg-[#c5a77a]/10 p-2">
+                      <MessageSquare className="h-5 w-5 text-[#c5a77a]" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-white">Delivery & Collection</h3>
+                      <p className="text-xs text-white/40">Information customers should see before placing orders.</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs text-white/60">Delivery Information</span>
+                      <textarea
+                        value={settings.deliveryInfo}
+                        onChange={(e) => updateSetting("deliveryInfo", e.target.value)}
+                        maxLength={400}
+                        rows={4}
+                        placeholder="Enter delivery areas, estimated times and other delivery information..."
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                      <span className="mt-1 block text-right text-[10px] text-white/30">
+                        {settings.deliveryInfo.length}/400
+                      </span>
+                    </label>
+
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs text-white/60">Collection Information</span>
+                      <textarea
+                        value={settings.collectionInfo}
+                        onChange={(e) => updateSetting("collectionInfo", e.target.value)}
+                        maxLength={400}
+                        rows={4}
+                        placeholder="Enter collection instructions and pickup information..."
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                      <span className="mt-1 block text-right text-[10px] text-white/30">
+                        {settings.collectionInfo.length}/400
+                      </span>
+                    </label>
+                  </div>
+                </section>
+
+                {/* Notifications */}
+                <section className="rounded-xl border border-white/10 bg-[#19221c] p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="rounded-lg bg-[#c5a77a]/10 p-2">
+                      <Mail className="h-5 w-5 text-[#c5a77a]" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-white">Notification Destinations</h3>
+                      <p className="text-xs text-white/40">Choose where restaurant notifications should be directed.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs text-white/60">Notification Email</span>
+                      <input
+                        type="email"
+                        value={settings.notificationEmail}
+                        onChange={(e) => updateSetting("notificationEmail", e.target.value)}
+                        placeholder="orders@restaurant.com"
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs text-white/60">WhatsApp Number</span>
+                      <input
+                        value={settings.whatsappNumber}
+                        onChange={(e) => updateSetting("whatsappNumber", e.target.value)}
+                        maxLength={24}
+                        placeholder="+1234567890"
+                        className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-[#c5a77a]"
+                      />
+                      <span className="mt-1 block text-[10px] text-white/30">
+                        Include the country code.
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-white/10 bg-black/20 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-white">Email Notifications</span>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                          settings.channels.email.ready
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : "bg-amber-500/15 text-amber-300"
+                        }`}>
+                          {settings.channels.email.ready ? "Connected" : "Not Connected"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-white/40">
+                        {settings.channels.email.ready
+                          ? "Email notification channel is ready."
+                          : settings.channels.email.missing || "Email delivery is not configured yet."}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-white/10 bg-black/20 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-white">WhatsApp Notifications</span>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                          settings.channels.whatsapp.ready
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : "bg-amber-500/15 text-amber-300"
+                        }`}>
+                          {settings.channels.whatsapp.ready ? "Connected" : "Not Connected"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-white/40">
+                        {settings.channels.whatsapp.ready
+                          ? "WhatsApp notification channel is ready."
+                          : settings.channels.whatsapp.missing || "WhatsApp delivery is not configured yet."}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Save area */}
+                <div className="rounded-xl border border-white/10 bg-[#19221c] p-5">
+                  {settingsError && (
+                    <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      {settingsError}
+                    </div>
+                  )}
+
+                  {settingsMessage && (
+                    <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      {settingsMessage}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-white/40">
+                      Save your changes to update the restaurant settings record.
+                    </p>
+                    <button
+                      onClick={handleSaveSettings}
+                      disabled={settingsSaving || settingsLoading}
+                      className="flex items-center justify-center gap-2 rounded-lg bg-[#c5a77a] px-5 py-3 text-sm font-semibold text-black transition hover:bg-[#d6ba8e] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {settingsSaving ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 animate-spin" />
+                          Saving Settings...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4" />
+                          Save Restaurant Settings
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
+                Restaurant settings have not loaded.
+                <button
+                  onClick={loadSettings}
+                  className="ml-2 text-[#c5a77a] underline"
+                >
+                  Try again
+                </button>
               </div>
             )}
           </div>
