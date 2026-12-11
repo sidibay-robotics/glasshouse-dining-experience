@@ -6,15 +6,18 @@ import {
   listOrders,
   setOrderStatus,
   listReservations,
-  setReservationStatus
+  setReservationStatus,
+  listEnquiries,
+  setEnquiryStatus
 } from "@/lib/admin.functions";
-import type { AdminOrder, AdminReservation } from "@/lib/admin.types";
+import type { AdminOrder, AdminReservation, AdminEnquiry } from "@/lib/admin.types";
 import {
   ORDER_LABEL,
   ORDER_NEXT,
   type OrderStatus,
   needsReason,
-  type ReservationStatus
+  type ReservationStatus,
+  type EnquiryStatus
 } from "@/lib/order-status";
 import {
   Search,
@@ -80,6 +83,13 @@ function AdminDashboard() {
   const [resSearch, setResSearch] = useState("");
   const [resActionLoading, setResActionLoading] = useState<string | null>(null);
 
+  // Customer Enquiries State
+  const [enquiries, setEnquiries] = useState<AdminEnquiry[]>([]);
+  const [enqLoading, setEnqLoading] = useState(false);
+  const [enqFilter, setEnqFilter] = useState<"all" | EnquiryStatus>("all");
+  const [enqSearch, setEnqSearch] = useState("");
+  const [enqActionLoading, setEnqActionLoading] = useState<string | null>(null);
+
   // Load orders from server function
   async function loadOrders(silent = false) {
     if (!silent) setLoading(true);
@@ -117,6 +127,20 @@ function AdminDashboard() {
     }
   }
 
+  // Load customer enquiries from the protected server function
+  async function loadEnquiries(silent = false) {
+    if (!silent) setEnqLoading(true);
+    try {
+      const data = await listEnquiries();
+      setEnquiries(data || []);
+    } catch (err: any) {
+      console.error("Failed to load enquiries:", err);
+      setActionError(err.message || "Could not retrieve enquiries");
+    } finally {
+      setEnqLoading(false);
+    }
+  }
+
   // Handle Reservation status updates
   async function handleReservationStatus(res: AdminReservation, nextStatus: ReservationStatus) {
     setResActionLoading(res.id);
@@ -143,14 +167,46 @@ function AdminDashboard() {
     }
   }
 
+  // Handle customer enquiry status updates
+  async function handleEnquiryStatus(enquiry: AdminEnquiry, nextStatus: EnquiryStatus) {
+    setEnqActionLoading(enquiry.id);
+    setActionError(null);
+    try {
+      const result = await setEnquiryStatus({
+        data: {
+          id: enquiry.id,
+          from: enquiry.status,
+          to: nextStatus,
+        },
+      });
+
+      if (result.ok) {
+        setEnquiries((prev) =>
+          prev.map((item) => item.id === enquiry.id ? { ...item, status: nextStatus } : item)
+        );
+      } else {
+        setActionError(result.error);
+        await loadEnquiries(true);
+      }
+    } catch (err: any) {
+      console.error("Failed to update enquiry:", err);
+      setActionError(err.message || "Failed to update enquiry");
+      await loadEnquiries(true);
+    } finally {
+      setEnqActionLoading(null);
+    }
+  }
+
   // Initial load + periodic poll every 20 seconds
   useEffect(() => {
     loadOrders();
     loadReservations(true);
+    loadEnquiries();
 
     const interval = setInterval(() => {
       loadOrders(true);
       loadReservations(true);
+      loadEnquiries(true);
     }, 20000);
 
     return () => clearInterval(interval);
@@ -220,6 +276,7 @@ function AdminDashboard() {
   const newOrdersCount = orders.filter((o) => o.status === "new").length;
 
   const pendingResCount = reservations.filter((r) => r.status === "pending").length;
+  const newEnquiriesCount = enquiries.filter((item) => item.status === "new").length;
 
   const filteredReservations = useMemo(() => {
     return reservations.filter((r) => {
@@ -235,6 +292,21 @@ function AdminDashboard() {
       return matchesFilter && matchesSearch;
     });
   }, [reservations, resFilter, resSearch]);
+
+  const filteredEnquiries = useMemo(() => {
+    return enquiries.filter((item) => {
+      const matchesFilter = enqFilter === "all" || item.status === enqFilter;
+      const q = enqSearch.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        item.customerName.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q) ||
+        item.phone.toLowerCase().includes(q) ||
+        item.kind.toLowerCase().includes(q) ||
+        item.message.toLowerCase().includes(q);
+      return matchesFilter && matchesSearch;
+    });
+  }, [enquiries, enqFilter, enqSearch]);
 
   return (
     <main className="min-h-screen bg-[#101713] text-white">
@@ -257,13 +329,14 @@ function AdminDashboard() {
           <button
             onClick={() => {
               if (activeTab === "reservations") loadReservations();
+              else if (activeTab === "enquiries") loadEnquiries();
               else loadOrders();
             }}
-            disabled={isRefreshing || resLoading}
+            disabled={isRefreshing || resLoading || enqLoading}
             className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10 disabled:opacity-50 transition"
             title="Refresh feed"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing || resLoading ? "animate-spin text-[#c5a77a]" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing || resLoading || enqLoading ? "animate-spin text-[#c5a77a]" : ""}`} />
             Refresh
           </button>
 
@@ -321,7 +394,10 @@ function AdminDashboard() {
           </button>
 
           <button
-            onClick={() => setActiveTab("enquiries")}
+            onClick={() => {
+              setActiveTab("enquiries");
+              loadEnquiries();
+            }}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
               activeTab === "enquiries"
                 ? "bg-[#c5a77a] text-black shadow-sm"
@@ -330,6 +406,13 @@ function AdminDashboard() {
           >
             <MessageSquare className="h-4 w-4" />
             Enquiries
+            {newEnquiriesCount > 0 && (
+              <span className={`ml-1 rounded-full px-2 py-0.2 text-[11px] font-bold ${
+                activeTab === "enquiries" ? "bg-black text-[#c5a77a]" : "bg-amber-400 text-black"
+              }`}>
+                {newEnquiriesCount}
+              </span>
+            )}
           </button>
         </div>
 
@@ -789,14 +872,145 @@ function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab 3: ENQUIRIES PLACEHOLDER */}
+        {/* Tab 3: CUSTOMER ENQUIRIES */}
         {activeTab === "enquiries" && (
-          <div className="mt-8 rounded-xl border border-white/10 bg-[#19221c] p-10 text-center">
-            <MessageSquare className="mx-auto h-8 w-8 text-[#c5a77a] mb-3" />
-            <h3 className="text-base font-medium text-white">Customer Enquiries</h3>
-            <p className="mt-1 text-xs text-white/50">
-              Private dining and event enquiries feed view is ready to be connected next.
-            </p>
+          <div className="mt-6 space-y-6">
+            {/* Enquiry filters and search */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {(["all", "new", "read", "handled"] as const).map((status) => (
+                  <button
+                    key={status}
+                    onClick={() => setEnqFilter(status)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                      enqFilter === status
+                        ? "bg-white text-black font-semibold"
+                        : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {status === "all" ? "All Enquiries" : status === "new" ? "New" : status === "read" ? "In Progress" : "Closed"}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+                <input
+                  type="text"
+                  value={enqSearch}
+                  onChange={(event) => setEnqSearch(event.target.value)}
+                  placeholder="Search name, contact, category..."
+                  className="w-full sm:w-72 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-9 pr-3 text-xs text-white placeholder-white/40 focus:border-[#c5a77a] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Enquiries list */}
+            {enqLoading && enquiries.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/50">
+                Loading customer enquiries...
+              </div>
+            ) : filteredEnquiries.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center">
+                <MessageSquare className="mx-auto h-8 w-8 text-white/30 mb-3" />
+                <p className="text-sm text-white/60">No customer enquiries found.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {filteredEnquiries.map((enquiry) => {
+                  const isNew = enquiry.status === "new";
+                  const isInProgress = enquiry.status === "read";
+                  const isBusy = enqActionLoading === enquiry.id;
+
+                  return (
+                    <article
+                      key={enquiry.id}
+                      className="rounded-xl border border-white/10 bg-[#19221c] p-5 flex flex-col justify-between gap-4 transition hover:border-white/20"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                          <div className="min-w-0">
+                            <p className="font-medium text-white">{enquiry.customerName}</p>
+                            <p className="mt-1 text-[11px] text-white/40">
+                              Received {new Date(enquiry.createdAt).toLocaleString()}
+                            </p>
+                          </div>
+                          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                            isNew
+                              ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                              : isInProgress
+                              ? "bg-sky-500/15 text-sky-400 border-sky-500/30"
+                              : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                          }`}>
+                            {isNew ? "New" : isInProgress ? "In Progress / Contacted" : "Closed"}
+                          </span>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="rounded-md bg-[#c5a77a]/10 px-2.5 py-1 font-medium capitalize text-[#c5a77a]">
+                            {enquiry.kind.replace(/[_-]/g, " ")}
+                          </span>
+                          {enquiry.eventDate && (
+                            <span className="flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-white/70">
+                              <Calendar className="h-3 w-3" />
+                              {enquiry.eventDate}
+                            </span>
+                          )}
+                          {enquiry.guests !== null && (
+                            <span className="flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 text-white/70">
+                              <Users className="h-3 w-3" />
+                              {enquiry.guests} {enquiry.guests === 1 ? "Guest" : "Guests"}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-4 rounded-lg bg-black/25 p-3 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-white/60">
+                            {enquiry.email && (
+                              <a href={`mailto:${enquiry.email}`} className="flex items-center gap-1.5 hover:text-[#c5a77a]">
+                                <Mail className="h-3 w-3" />
+                                {enquiry.email}
+                              </a>
+                            )}
+                            {enquiry.phone && (
+                              <a href={`tel:${enquiry.phone}`} className="flex items-center gap-1.5 hover:text-[#c5a77a]">
+                                <Phone className="h-3 w-3" />
+                                {enquiry.phone}
+                              </a>
+                            )}
+                          </div>
+                          <div className="mt-3 border-t border-white/5 pt-3 text-sm leading-relaxed text-white/80 whitespace-pre-wrap">
+                            {enquiry.message}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
+                        {isNew && (
+                          <button
+                            onClick={() => handleEnquiryStatus(enquiry, "read")}
+                            disabled={isBusy}
+                            className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-sky-400 disabled:opacity-50 transition"
+                          >
+                            {isBusy ? "Updating..." : "Mark In Progress"}
+                          </button>
+                        )}
+                        {(isNew || isInProgress) && (
+                          <button
+                            onClick={() => handleEnquiryStatus(enquiry, "handled")}
+                            disabled={isBusy}
+                            className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400 disabled:opacity-50 transition"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            {isBusy ? "Updating..." : "Close Enquiry"}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
