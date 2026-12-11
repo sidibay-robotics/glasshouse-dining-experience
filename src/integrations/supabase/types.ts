@@ -105,6 +105,7 @@ export type Database = {
       orders: {
         Row: {
           address: string | null
+          amount_paid_cents: number | null
           client_token: string | null
           created_at: string
           currency: string
@@ -115,6 +116,11 @@ export type Database = {
           items: NonNullable<Json>
           mode: string
           notes: string
+          paid_at: string | null
+          payment_method: string
+          payment_provider: string | null
+          payment_reference: string | null
+          payment_status: string
           phone: string
           reference: string
           status: string
@@ -127,6 +133,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          amount_paid_cents?: number | null
           client_token?: string | null
           created_at?: string
           currency: string
@@ -137,6 +144,11 @@ export type Database = {
           items: NonNullable<Json>
           mode: string
           notes?: string
+          paid_at?: string | null
+          payment_method?: string
+          payment_provider?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           phone: string
           reference: string
           status?: string
@@ -148,6 +160,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          amount_paid_cents?: number | null
           client_token?: string | null
           created_at?: string
           currency?: string
@@ -158,6 +171,11 @@ export type Database = {
           items?: NonNullable<Json>
           mode?: string
           notes?: string
+          paid_at?: string | null
+          payment_method?: string
+          payment_provider?: string | null
+          payment_reference?: string | null
+          payment_status?: string
           phone?: string
           reference?: string
           status?: string
@@ -168,6 +186,107 @@ export type Database = {
           total_cents?: number
         }
         Relationships: []
+      }
+      payment_connections: {
+        Row: {
+          account_id: string
+          charges_enabled: boolean
+          country: string | null
+          created_at: string
+          details_submitted: boolean
+          provider: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          charges_enabled?: boolean
+          country?: string | null
+          created_at?: string
+          details_submitted?: boolean
+          provider: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          charges_enabled?: boolean
+          country?: string | null
+          created_at?: string
+          details_submitted?: boolean
+          provider?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_events: {
+        Row: {
+          event_id: string
+          provider: string
+          received_at: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          provider: string
+          received_at?: string
+          type: string
+        }
+        Update: {
+          event_id?: string
+          provider?: string
+          received_at?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      payment_transactions: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          id: string
+          order_id: string
+          payment_intent: string | null
+          provider: string
+          provider_reference: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          currency: string
+          id?: string
+          order_id: string
+          payment_intent?: string | null
+          provider: string
+          provider_reference: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          order_id?: string
+          payment_intent?: string | null
+          provider?: string
+          provider_reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reservation_requests: {
         Row: {
