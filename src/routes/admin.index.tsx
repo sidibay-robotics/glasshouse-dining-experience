@@ -1,19 +1,33 @@
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { getAdminAccess } from "@/lib/admin.functions";
+import { getAdminAccess, listOrders, setOrderStatus } from "@/lib/admin.functions";
+import type { AdminOrder } from "@/lib/admin.types";
+import { ORDER_LABEL, ORDER_NEXT, type OrderStatus, needsReason } from "@/lib/order-status";
+import { 
+  Search, 
+  RefreshCw, 
+  Phone, 
+  Mail, 
+  MapPin, 
+  Clock, 
+  Utensils, 
+  Calendar, 
+  MessageSquare, 
+  LogOut, 
+  CheckCircle2, 
+  AlertCircle,
+  ChevronDown,
+  ChevronUp
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
   beforeLoad: async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
+    const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       throw redirect({ to: "/admin/login" });
     }
-
     const access = await getAdminAccess();
-
     if (!access) {
       await supabase.auth.signOut();
       throw redirect({ to: "/admin/login" });
@@ -22,93 +36,512 @@ export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
 });
 
+const STATUS_THEME: Record<OrderStatus, { bg: string; text: string; border: string }> = {
+  new: { bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30" },
+  accepted: { bg: "bg-sky-500/15", text: "text-sky-400", border: "border-sky-500/30" },
+  preparing: { bg: "bg-orange-500/15", text: "text-orange-400", border: "border-orange-500/30" },
+  ready: { bg: "bg-teal-500/15", text: "text-teal-400", border: "border-teal-500/30" },
+  dispatched: { bg: "bg-indigo-500/15", text: "text-indigo-400", border: "border-indigo-500/30" },
+  completed: { bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30" },
+  rejected: { bg: "bg-rose-500/15", text: "text-rose-400", border: "border-rose-500/30" },
+  cancelled: { bg: "bg-zinc-500/15", text: "text-zinc-400", border: "border-zinc-500/30" },
+};
+
 function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState<"orders" | "reservations" | "enquiries">("orders");
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
+  const [actionInProgress, setActionInProgress] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Load orders from server function
+  async function loadOrders(silent = false) {
+    if (!silent) setLoading(true);
+    setIsRefreshing(true);
+    setActionError(null);
+    try {
+      const data = await listOrders({
+        data: {
+          status: "all",
+          q: "",
+          from: "",
+          to: "",
+        },
+      });
+      setOrders(data || []);
+    } catch (err: any) {
+      console.error("Failed to load orders:", err);
+      setActionError(err.message || "Could not retrieve orders");
+    } finally {
+      setLoading(false);
+      setIsRefreshing(false);
+    }
+  }
+
+  // Initial load + periodic poll every 20 seconds
+  useEffect(() => {
+    loadOrders();
+    const interval = setInterval(() => {
+      loadOrders(true);
+    }, 20000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Update order status with kitchen workflow rules
+  async function handleStatusChange(order: AdminOrder, to: OrderStatus) {
+    let reason = "";
+    if (needsReason(to)) {
+      const entered = window.prompt(`Reason for marking order as ${ORDER_LABEL[to]}:`, "Kitchen request");
+      if (entered === null) return; // user cancelled prompt
+      if (entered.trim().length < 3) {
+        alert("A brief reason (at least 3 characters) is required.");
+        return;
+      }
+      reason = entered.trim();
+    }
+
+    setActionInProgress(order.id);
+    setActionError(null);
+    try {
+      const res = await setOrderStatus({
+        data: {
+          id: order.id,
+          from: order.status,
+          to,
+          reason,
+        },
+      });
+
+      if (!res.ok) {
+        alert(res.error || "Failed to update order status");
+      } else {
+        await loadOrders(true);
+      }
+    } catch (err: any) {
+      console.error("Error setting order status:", err);
+      alert(err.message || "Failed to update status");
+    } finally {
+      setActionInProgress(null);
+    }
+  }
+
+  function toggleExpand(id: string) {
+    setExpandedOrders((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     window.location.href = "/admin/login";
   }
 
-  const sections = [
-    {
-      title: "Orders",
-      description: "View and manage customer orders.",
-    },
-    {
-      title: "Reservations",
-      description: "Manage restaurant bookings.",
-    },
-    {
-      title: "Enquiries",
-      description: "Review customer enquiries.",
-    },
-    {
-      title: "Settings",
-      description: "Manage restaurant information.",
-    },
-    {
-      title: "Staff",
-      description: "Manage authorised staff.",
-    },
-    {
-      title: "Payments",
-      description: "Review payment configuration.",
-    },
-  ];
+  // Filter & Search logic
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const matchesStatus = statusFilter === "all" || o.status === statusFilter;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        o.reference.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.phone.toLowerCase().includes(q);
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, statusFilter, searchQuery]);
+
+  const newOrdersCount = orders.filter((o) => o.status === "new").length;
 
   return (
     <main className="min-h-screen bg-[#101713] text-white">
-      <header className="flex items-center justify-between border-b border-white/10 px-6 py-5">
-        <div>
-          <p className="text-xs tracking-[0.3em] text-[#c5a77a]">
-            AURELLE
-          </p>
-          <h1 className="mt-1 text-xl font-serif">
-            Management Dashboard
-          </h1>
+      {/* Top Header */}
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[#101713]/90 px-6 py-4 backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold tracking-[0.3em] text-[#c5a77a]">AURELLE</span>
+              <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                LIVE
+              </span>
+            </div>
+            <h1 className="mt-0.5 text-lg font-serif">Management Portal</h1>
+          </div>
         </div>
 
-        <button
-          onClick={handleSignOut}
-          className="rounded-lg border border-white/20 px-4 py-2 text-sm hover:bg-white/10"
-        >
-          Sign out
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => loadOrders()}
+            disabled={isRefreshing}
+            className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10 disabled:opacity-50 transition"
+            title="Refresh feed"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#c5a77a]" : ""}`} />
+            Refresh
+          </button>
+
+          <button
+            onClick={handleSignOut}
+            className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign out
+          </button>
+        </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 py-10">
-        <p className="text-sm text-white/50">
-          RESTAURANT MANAGEMENT
-        </p>
+      {/* Main Content Area */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-2 border-b border-white/10 pb-4 overflow-x-auto">
+          <button
+            onClick={() => setActiveTab("orders")}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "orders"
+                ? "bg-[#c5a77a] text-black shadow-sm"
+                : "text-white/60 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Utensils className="h-4 w-4" />
+            Orders
+            {newOrdersCount > 0 && (
+              <span className={`ml-1 rounded-full px-2 py-0.2 text-[11px] font-bold ${activeTab === "orders" ? "bg-black text-[#c5a77a]" : "bg-amber-400 text-black"}`}>
+                {newOrdersCount}
+              </span>
+            )}
+          </button>
 
-        <h2 className="mt-2 text-3xl font-serif">
-          Welcome to Aurelle
-        </h2>
+          <button
+            onClick={() => setActiveTab("reservations")}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "reservations"
+                ? "bg-[#c5a77a] text-black shadow-sm"
+                : "text-white/60 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            Reservations
+          </button>
 
-        <p className="mt-3 text-white/60">
-          Manage restaurant operations from one place.
-        </p>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {sections.map((section) => (
-            <article
-              key={section.title}
-              className="rounded-xl border border-white/10 bg-[#19221c] p-6"
-            >
-              <h3 className="text-lg font-medium text-[#c5a77a]">
-                {section.title}
-              </h3>
-
-              <p className="mt-3 text-sm leading-6 text-white/60">
-                {section.description}
-              </p>
-
-              <p className="mt-5 text-xs text-white/40">
-                Setup pending
-              </p>
-            </article>
-          ))}
+          <button
+            onClick={() => setActiveTab("enquiries")}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "enquiries"
+                ? "bg-[#c5a77a] text-black shadow-sm"
+                : "text-white/60 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" />
+            Enquiries
+          </button>
         </div>
-      </section>
+
+        {/* Action Error Banner */}
+        {actionError && (
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
+        {/* Tab 1: LIVE ORDERS */}
+        {activeTab === "orders" && (
+          <div className="mt-6 space-y-6">
+            {/* Search and Filters Bar */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* Quick Search */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+                <input
+                  type="text"
+                  placeholder="Search reference (AUR-...), name, phone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#19221c] py-2 pl-10 pr-4 text-xs text-white placeholder-white/40 focus:border-[#c5a77a] focus:outline-none transition"
+                />
+              </div>
+
+              {/* Status Filter Badges */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "all", label: "All" },
+                  { id: "new", label: "New" },
+                  { id: "accepted", label: "Accepted" },
+                  { id: "preparing", label: "Preparing" },
+                  { id: "ready", label: "Ready" },
+                  { id: "completed", label: "Completed" },
+                  { id: "cancelled", label: "Cancelled" },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    onClick={() => setStatusFilter(pill.id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      statusFilter === pill.id
+                        ? "bg-white/20 text-white font-semibold"
+                        : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Orders Feed */}
+            {loading ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/40">
+                <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#c5a77a] mb-2" />
+                Loading live kitchen orders...
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-[#19221c] p-12 text-center text-sm text-white/40">
+                No orders match your filter criteria.
+              </div>
+            ) : (
+              <div className="grid gap-4">
+                {filteredOrders.map((order) => {
+                  const isExpanded = expandedOrders[order.id] ?? true; // default expanded
+                  const statusStyle = STATUS_THEME[order.status] || STATUS_THEME.new;
+                  const allowedNext = ORDER_NEXT[order.status] || [];
+                  const isBusy = actionInProgress === order.id;
+
+                  return (
+                    <article
+                      key={order.id}
+                      className="rounded-xl border border-white/10 bg-[#19221c] p-5 shadow-lg transition hover:border-white/20"
+                    >
+                      {/* Top Bar: Reference, Type, Timestamp, Status */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-base font-semibold text-[#c5a77a]">
+                            {order.reference}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider border ${
+                              order.mode === "delivery"
+                                ? "bg-teal-500/10 text-teal-300 border-teal-500/30"
+                                : "bg-purple-500/10 text-purple-300 border-purple-500/30"
+                            }`}
+                          >
+                            {order.mode}
+                          </span>
+                          <span className="flex items-center gap-1 text-xs text-white/40">
+                            <Clock className="h-3 w-3" />
+                            {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            <span className="hidden sm:inline">({new Date(order.createdAt).toLocaleDateString()})</span>
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className={`rounded-full px-3 py-1 text-xs font-semibold border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>
+                            {ORDER_LABEL[order.status]}
+                          </span>
+
+                          <button
+                            onClick={() => toggleExpand(order.id)}
+                            className="rounded-lg p-1 text-white/40 hover:bg-white/10 hover:text-white transition"
+                          >
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Customer & Location Strip */}
+                      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/80">
+                        <span className="font-medium text-white">{order.customerName}</span>
+                        <a href={`tel:${order.phone}`} className="flex items-center gap-1.5 hover:text-[#c5a77a] transition">
+                          <Phone className="h-3 w-3 text-white/40" />
+                          {order.phone}
+                        </a>
+                        <a href={`mailto:${order.email}`} className="flex items-center gap-1.5 hover:text-[#c5a77a] transition">
+                          <Mail className="h-3 w-3 text-white/40" />
+                          {order.email}
+                        </a>
+                        {order.address && (
+                          <div className="flex items-center gap-1.5 text-white/70">
+                            <MapPin className="h-3 w-3 text-white/40" />
+                            <span>{order.address}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Expandable Order Details */}
+                      {isExpanded && (
+                        <div className="mt-4 pt-3 border-t border-white/5 space-y-4">
+                          {/* Dish Items */}
+                          <div className="rounded-lg bg-black/30 p-3 space-y-2">
+                            <p className="text-[11px] uppercase tracking-wider text-white/40 font-medium">Order Items</p>
+                            <div className="divide-y divide-white/5">
+                              {order.items.map((item, idx) => (
+                                <div key={idx} className="flex items-start justify-between py-2 text-xs">
+                                  <div className="space-y-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="rounded bg-[#c5a77a]/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#c5a77a]">
+                                        {item.quantity}x
+                                      </span>
+                                      <span className="font-medium text-white">{item.name}</span>
+                                    </div>
+                                    {item.options && item.options.length > 0 && (
+                                      <p className="text-[11px] text-white/50 pl-7">
+                                        Options: {item.options.join(", ")}
+                                      </p>
+                                    )}
+                                    {item.note && (
+                                      <p className="text-[11px] italic text-amber-300/80 pl-7">
+                                        Note: "{item.note}"
+                                      </p>
+                                    )}
+                                  </div>
+                                  <span className="font-mono text-white/80">
+                                    ${(item.line_cents / 100).toFixed(2)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Customer Special Instructions */}
+                          {order.notes && (
+                            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+                              <span className="font-semibold block mb-0.5">Special Instructions:</span>
+                              "{order.notes}"
+                            </div>
+                          )}
+
+                          {/* Rejection / Cancellation Reason if any */}
+                          {order.statusReason && (
+                            <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-300">
+                              <span className="font-semibold block mb-0.5">Status Note:</span>
+                              {order.statusReason}
+                            </div>
+                          )}
+
+                          {/* Financials & Action Buttons Bar */}
+                          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                            <div className="text-xs text-white/60 space-x-3">
+                              <span>Subtotal: ${(order.subtotalCents / 100).toFixed(2)}</span>
+                              {order.deliveryFeeCents > 0 && (
+                                <span>Delivery: ${(order.deliveryFeeCents / 100).toFixed(2)}</span>
+                              )}
+                              <span>Tax: ${(order.taxCents / 100).toFixed(2)}</span>
+                              <span className="font-serif text-base font-semibold text-[#c5a77a] pl-2">
+                                Total: ${(order.totalCents / 100).toFixed(2)}
+                              </span>
+                            </div>
+
+                            {/* Workflow Actions */}
+                            <div className="flex items-center gap-2">
+                              {/* New -> Accept */}
+                              {allowedNext.includes("accepted") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "accepted")}
+                                  disabled={isBusy}
+                                  className="rounded-lg bg-[#c5a77a] px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-[#d6ba8e] disabled:opacity-50 transition"
+                                >
+                                  Accept Order
+                                </button>
+                              )}
+
+                              {/* Accepted -> Preparing */}
+                              {allowedNext.includes("preparing") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "preparing")}
+                                  disabled={isBusy}
+                                  className="rounded-lg bg-orange-500/90 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-50 transition"
+                                >
+                                  Start Preparing
+                                </button>
+                              )}
+
+                              {/* Preparing -> Ready */}
+                              {allowedNext.includes("ready") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "ready")}
+                                  disabled={isBusy}
+                                  className="rounded-lg bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50 transition"
+                                >
+                                  Mark Ready
+                                </button>
+                              )}
+
+                              {/* Ready -> Dispatched */}
+                              {allowedNext.includes("dispatched") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "dispatched")}
+                                  disabled={isBusy}
+                                  className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 transition"
+                                >
+                                  Mark Dispatched
+                                </button>
+                              )}
+
+                              {/* Ready / Dispatched -> Completed */}
+                              {allowedNext.includes("completed") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "completed")}
+                                  disabled={isBusy}
+                                  className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 transition"
+                                >
+                                  Complete Order
+                                </button>
+                              )}
+
+                              {/* Reject / Cancel button */}
+                              {allowedNext.includes("rejected") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "rejected")}
+                                  disabled={isBusy}
+                                  className="rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 transition"
+                                >
+                                  Reject
+                                </button>
+                              )}
+
+                              {allowedNext.includes("cancelled") && (
+                                <button
+                                  onClick={() => handleStatusChange(order, "cancelled")}
+                                  disabled={isBusy}
+                                  className="rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-50 transition"
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: RESERVATIONS PLACEHOLDER */}
+        {activeTab === "reservations" && (
+          <div className="mt-8 rounded-xl border border-white/10 bg-[#19221c] p-10 text-center">
+            <Calendar className="mx-auto h-8 w-8 text-[#c5a77a] mb-3" />
+            <h3 className="text-base font-medium text-white">Reservations Desk</h3>
+            <p className="mt-1 text-xs text-white/50">
+              Customer bookings management view is ready to be connected next.
+            </p>
+          </div>
+        )}
+
+        {/* Tab 3: ENQUIRIES PLACEHOLDER */}
+        {activeTab === "enquiries" && (
+          <div className="mt-8 rounded-xl border border-white/10 bg-[#19221c] p-10 text-center">
+            <MessageSquare className="mx-auto h-8 w-8 text-[#c5a77a] mb-3" />
+            <h3 className="text-base font-medium text-white">Customer Enquiries</h3>
+            <p className="mt-1 text-xs text-white/50">
+              Private dining and event enquiries feed view is ready to be connected next.
+            </p>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
