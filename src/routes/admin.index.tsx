@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
