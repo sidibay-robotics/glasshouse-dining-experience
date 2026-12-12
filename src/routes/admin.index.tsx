@@ -635,7 +635,34 @@ async function copyEnquiryDraft(enquiryId: string) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+               <div className="flex items-center gap-3">
+          {/* Sound Alert Toggle Button */}
+          <button
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              if (next) playOrderChime();
+            }}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+              soundEnabled
+                ? "border-[#c5a77a]/50 bg-[#c5a77a]/15 text-[#c5a77a] hover:bg-[#c5a77a]/25 shadow-sm"
+                : "border-white/10 bg-white/5 text-white/40 hover:bg-white/10"
+            }`}
+            title={soundEnabled ? "Order sound alerts active (click to mute)" : "Order sound alerts muted (click to enable)"}
+          >
+            {soundEnabled ? (
+              <>
+                <Volume2 className="h-3.5 w-3.5 text-[#c5a77a] animate-pulse" />
+                <span>Alerts ON</span>
+              </>
+            ) : (
+              <>
+                <VolumeX className="h-3.5 w-3.5 text-white/40" />
+                <span>Alerts OFF</span>
+              </>
+            )}
+          </button>
+
           <button
             onClick={() => {
               if (activeTab === "reservations") loadReservations();
