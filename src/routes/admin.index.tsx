@@ -1,3 +1,4 @@
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useSite } from "@/hooks/use-site";
@@ -49,6 +50,9 @@ import {
   Plus,
   Trash2,
   Save
+  Save,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
@@ -76,6 +80,41 @@ const STATUS_THEME: Record<OrderStatus, { bg: string; text: string; border: stri
   rejected: { bg: "bg-rose-500/15", text: "text-rose-400", border: "border-rose-500/30" },
   cancelled: { bg: "bg-zinc-500/15", text: "text-zinc-400", border: "border-zinc-500/30" },
 };
+// Plays a 2-tone restaurant service bell chime using the browser's Web Audio API
+function playOrderChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    // Tone 1: D5 (587 Hz)
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(587.33, now);
+    gain1.gain.setValueAtTime(0.25, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start(now);
+    osc1.stop(now + 0.4);
+
+    // Tone 2: A5 (880 Hz, rings higher like a bell)
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(880, now + 0.15);
+    gain2.gain.setValueAtTime(0.3, now + 0.15);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(now + 0.15);
+    osc2.stop(now + 0.9);
+  } catch (err) {
+    console.error("Audio chime error:", err);
+  }
+}
 
 function AdminDashboard() {
   const site = useSite();
@@ -117,8 +156,12 @@ function AdminDashboard() {
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
   const [settingsError, setSettingsError] = useState("");
+  
+// Audio chime state
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const previousOrderIdsRef = useRef<Set<string> | null>(null);
 
-  // Load orders from server function
+    // Load orders from server function
   async function loadOrders(silent = false) {
     if (!silent) setLoading(true);
     setIsRefreshing(true);
@@ -132,7 +175,20 @@ function AdminDashboard() {
           to: "",
         },
       });
-      setOrders(data || []);
+      const incoming = data || [];
+
+      // Check if any brand new order arrived while dashboard is running
+      if (previousOrderIdsRef.current !== null && soundEnabled) {
+        const hasNewIncoming = incoming.some(
+          (o) => !previousOrderIdsRef.current!.has(o.id) && o.status === "new"
+        );
+        if (hasNewIncoming) {
+          playOrderChime();
+        }
+      }
+      previousOrderIdsRef.current = new Set(incoming.map((o) => o.id));
+
+      setOrders(incoming);
     } catch (err: any) {
       console.error("Failed to load orders:", err);
       setActionError(err.message || "Could not retrieve orders");
@@ -141,6 +197,7 @@ function AdminDashboard() {
       setIsRefreshing(false);
     }
   }
+
 
   // Load reservations from server
   async function loadReservations(silent = false) {
