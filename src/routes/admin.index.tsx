@@ -103,6 +103,10 @@ function AdminDashboard() {
   const [enqFilter, setEnqFilter] = useState<"all" | EnquiryStatus>("all");
   const [enqSearch, setEnqSearch] = useState("");
   const [enqActionLoading, setEnqActionLoading] = useState<string | null>(null);
+  // Suggested enquiry replies
+  const [enquiryDrafts, setEnquiryDrafts] = useState<Record<string, string>>({});
+  const [copiedEnquiryId, setCopiedEnquiryId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   // Restaurant Settings State
   const [settings, setSettings] = useState<AdminSettings | null>(null);
@@ -355,7 +359,93 @@ function AdminDashboard() {
       setEnqActionLoading(null);
     }
   }
+  // Generate a suggested reply based on the enquiry details.
+  function generateEnquiryDraft(enquiry: AdminEnquiry) {
+  const name = enquiry.customerName?.trim() || "there";
+  const kind = enquiry.kind.toLowerCase().replace(/[_-]/g, " ");
 
+  const isReservation =
+    kind.includes("reservation") || kind.includes("booking");
+
+  const isEvent =
+    kind.includes("event") ||
+    kind.includes("birthday") ||
+    kind.includes("private");
+
+  const isCatering = kind.includes("catering");
+
+  let reply = `Hello ${name},
+
+Thank you for contacting AURELLE. We appreciate your interest in our restaurant.
+
+`;
+
+  if (isReservation) {
+    reply += `We would be delighted to assist with your reservation.`;
+
+    if (enquiry.eventDate) {
+      reply += ` We have noted your preferred date of ${enquiry.eventDate}.`;
+    }
+
+    if (enquiry.guests !== null) {
+      reply += ` We have also noted your party size of ${enquiry.guests} ${
+        enquiry.guests === 1 ? "guest" : "guests"
+      }.`;
+    }
+
+    reply += ` Our team will review the details and get back to you regarding availability.`;
+  } else if (isEvent) {
+    reply += `We would be delighted to discuss your event with you.`;
+
+    if (enquiry.eventDate) {
+      reply += ` We have noted your proposed date of ${enquiry.eventDate}.`;
+    }
+
+    if (enquiry.guests !== null) {
+      reply += ` We have noted that you are expecting ${enquiry.guests} ${
+        enquiry.guests === 1 ? "guest" : "guests"
+      }.`;
+    }
+
+    reply += ` Our team will review your requirements and contact you to discuss the arrangements.`;
+  } else if (isCatering) {
+    reply += `Thank you for considering AURELLE for your catering needs. We would be happy to learn more about your event, preferred menu and expected number of guests so our team can assist you.`;
+  } else {
+    reply += `Thank you for getting in touch. We have received your enquiry and our team will review your message and get back to you as soon as possible.`;
+  }
+
+  reply += `
+
+If you have any additional information or questions, please feel free to share them with us.
+
+Kind regards,
+AURELLE Team`;
+
+  setEnquiryDrafts((previous) => ({
+    ...previous,
+    [enquiry.id]: reply,
+  }));
+
+  setCopiedEnquiryId(null);
+  setCopyError(null);
+}
+
+// Copy an edited reply to the clipboard.
+async function copyEnquiryDraft(enquiryId: string) {
+  const draft = enquiryDrafts[enquiryId];
+
+  if (!draft?.trim()) return;
+
+  try {
+    await navigator.clipboard.writeText(draft);
+    setCopiedEnquiryId(enquiryId);
+    setCopyError(null);
+  } catch (error) {
+    console.error("Could not copy enquiry reply:", error);
+    setCopiedEnquiryId(null);
+    setCopyError(enquiryId);
+  }
+}
   // Initial load + periodic poll every 20 seconds
   useEffect(() => {
     loadOrders();
@@ -1126,7 +1216,7 @@ function AdminDashboard() {
                               </a>
                             )}
                           </div>
-                          <div className="mt-3 border-t border-white/5 pt-3 text-sm leading-relaxed text-white/80 whitespace-pre-wrap">
+                         <div className="mt-3 border-t border-white/5 pt-3 text-sm leading-relaxed text-white/80 whitespace-pre-wrap">
                             {enquiry.message}
                           </div>
                         </div>
