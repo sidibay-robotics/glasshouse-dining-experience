@@ -1219,6 +1219,79 @@ async function copyEnquiryDraft(enquiryId: string) {
                          <div className="mt-3 border-t border-white/5 pt-3 text-sm leading-relaxed text-white/80 whitespace-pre-wrap">
                             {enquiry.message}
                           </div>
+{/* Suggested Reply */}
+<div className="mt-4 rounded-xl border border-[#c5a77a]/20 bg-[#c5a77a]/5 p-4 space-y-3">
+  <div className="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h4 className="text-sm font-semibold text-[#c5a77a]">
+        Suggested Reply
+      </h4>
+      <p className="mt-1 text-[11px] text-white/40">
+        Generate an editable response for this customer.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={() => generateEnquiryDraft(enquiry)}
+      className="rounded-lg bg-[#c5a77a] px-3 py-2 text-xs font-semibold text-black hover:bg-[#d6ba8e] transition"
+    >
+      {enquiryDrafts[enquiry.id] ? "Regenerate Draft" : "Generate Draft"}
+    </button>
+  </div>
+
+  {enquiryDrafts[enquiry.id] !== undefined && (
+    <div className="space-y-3">
+      <textarea
+        value={enquiryDrafts[enquiry.id]}
+        onChange={(event) => {
+          setEnquiryDrafts((previous) => ({
+            ...previous,
+            [enquiry.id]: event.target.value,
+          }));
+          setCopiedEnquiryId(null);
+          setCopyError(null);
+        }}
+        rows={10}
+        maxLength={3000}
+        placeholder="Your suggested reply will appear here..."
+        className="w-full rounded-lg border border-white/10 bg-black/30 p-3 text-xs leading-relaxed text-white placeholder-white/30 outline-none focus:border-[#c5a77a] resize-y"
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] text-white/40">
+          {enquiryDrafts[enquiry.id].length}/3000 characters
+        </span>
+
+        <button
+          type="button"
+          onClick={() => copyEnquiryDraft(enquiry.id)}
+          disabled={!enquiryDrafts[enquiry.id].trim()}
+          className="flex items-center gap-2 rounded-lg border border-[#c5a77a]/30 px-3 py-2 text-xs font-medium text-[#c5a77a] hover:bg-[#c5a77a]/10 disabled:opacity-40 transition"
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+          {copiedEnquiryId === enquiry.id ? "Copied!" : "Copy Reply"}
+        </button>
+      </div>
+
+      {copiedEnquiryId === enquiry.id && (
+        <p className="text-xs text-emerald-400">
+          Reply copied successfully. You can now paste it into your email or WhatsApp.
+        </p>
+      )}
+
+      {copyError === enquiry.id && (
+        <p className="text-xs text-rose-300">
+          Could not access the clipboard. Please select and copy the reply manually.
+        </p>
+      )}
+
+      <p className="text-[10px] text-white/40">
+        Draft only. Review and approve the reply before sending it to the customer.
+      </p>
+    </div>
+  )}
+                          </div>
                         </div>
                       </div>
 
