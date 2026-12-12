@@ -4,7 +4,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { useBasket } from "@/lib/basket";
 import { menu } from "@/lib/menu";
-import { formatPrice, site } from "@/lib/site";
+import { formatPrice } from "@/lib/site";
+import { useSite } from "@/hooks/use-site";
 import exterior from "@/assets/menu/gallery-exterior.webp";
 import dining from "@/assets/menu/gallery-dining.webp";
 import privateRoom from "@/assets/menu/gallery-private.webp";
@@ -30,6 +31,7 @@ function Demo({ children }: { children: string }) {
 }
 
 export function About() {
+  const site = useSite();
   const facts = [
     ["Architecture", "A glass pavilion designed around light, space and reflection."],
     ["Atmosphere", "An intimate setting for memorable meals and meaningful moments."],
@@ -41,14 +43,14 @@ export function About() {
       <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
           <p className="text-xs tracking-[0.35em] text-primary uppercase">
-            The AURELLE philosophy
+            The {site.name} philosophy
           </p>
           <h2 className="mt-6 font-display text-5xl leading-[1.05] sm:text-7xl">
             More than a meal.
             <span className="block italic text-primary">An experience.</span>
           </h2>
           <p className="mt-7 max-w-xl text-base leading-8 text-[#626960]">
-            AURELLE brings together considered architecture, inviting
+            {site.name} brings together considered architecture, inviting
             atmosphere and modern cooking. A place to discover new flavours,
             share good company and enjoy every detail.
           </p>
@@ -69,7 +71,7 @@ export function About() {
         <div className="relative">
           <img
             src={dining}
-            alt="AURELLE dining room"
+            alt={`${site.name} dining room`}
             loading="lazy"
             className="aspect-[4/5] w-full rounded-[2rem] object-cover shadow-2xl"
           />
@@ -173,6 +175,7 @@ export function Offers() {
 }
 
 export function Ordering() {
+  const site = useSite();
   const { setOpen, count } = useBasket();
   return (
     <section id="order" className="surface-pearl px-4 py-24 sm:px-8">
@@ -212,6 +215,7 @@ export function Ordering() {
 }
 
 export function Reservations() {
+  const site = useSite();
   return (
     <section id="reservations" className="px-4 py-24 sm:px-8">
       <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -243,6 +247,7 @@ const GALLERY = [
 ] as const;
 
 export function Gallery() {
+  const site = useSite();
   return (
     <section id="gallery" className="bg-[#202720] px-5 py-28 text-white sm:px-10 lg:py-36">
       <div className="mx-auto max-w-7xl">
@@ -257,7 +262,7 @@ export function Gallery() {
           </div>
           <p className="max-w-sm text-sm leading-7 text-white/55">
             A glimpse into the spaces, details and dishes that define
-            the AURELLE experience.
+            the {site.name} experience.
           </p>
         </div>
 
@@ -276,7 +281,7 @@ export function Gallery() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-80" />
               <span className="absolute bottom-4 left-4 text-[10px] tracking-[0.2em] text-white/85 uppercase">
-                AURELLE / 0{index + 1}
+                {site.name} / 0{index + 1}
               </span>
             </div>
           ))}
@@ -338,6 +343,7 @@ export function Reviews() {
 }
 
 export function Contact() {
+  const site = useSite();
   const { lat, lon } = site.map;
   const bbox = `${lon - 0.008}%2C${lat - 0.005}%2C${lon + 0.008}%2C${lat + 0.005}`;
   return (
@@ -374,16 +380,31 @@ export function Contact() {
               </ul>
             </li>
           </ul>
-          <Demo>Address, phone, email and hours are placeholders for demonstration and are not real contact details.</Demo>
+          {site.customAddress ? (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address.join(", "))}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              <MapPin className="size-4" />
+              Get directions
+            </a>
+          ) : (
+            <Demo>Address, phone, email and hours are placeholders for demonstration and are not real contact details.</Demo>
+          )}
         </div>
-        <div className="overflow-hidden rounded-[2rem] border border-white/70 shadow-glass">
-          <iframe
-            title="Map showing the demonstration location"
-            loading="lazy"
-            className="h-80 w-full lg:h-full lg:min-h-[26rem]"
-            src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}`}
-          />
-        </div>
+        {/* The built-in map shows the demonstration location only, so it goes once the restaurant enters its own address. */}
+        {!site.customAddress && (
+          <div className="overflow-hidden rounded-[2rem] border border-white/70 shadow-glass">
+            <iframe
+              title="Map showing the demonstration location"
+              loading="lazy"
+              className="h-80 w-full lg:h-full lg:min-h-[26rem]"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}`}
+            />
+          </div>
+        )}
       </div>
     </section>
   );
@@ -443,6 +464,7 @@ export function Policies() {
 }
 
 export function Footer() {
+  const site = useSite();
   return (
     <footer className="bg-[#171d19] px-5 pb-8 pt-20 text-[#f4f1e8] sm:px-10">
       <div className="mx-auto max-w-7xl">
@@ -475,7 +497,7 @@ export function Footer() {
 
           <div>
             <p className="mb-6 text-[10px] tracking-[0.3em] text-[#d5c9a9] uppercase">
-              Explore AURELLE
+              Explore {site.name}
             </p>
 
             <nav

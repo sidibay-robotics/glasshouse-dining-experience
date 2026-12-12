@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Restaurant details an administrator can edit (name, contact, address, hours) are read with `useSite()` in components and `siteFromMatches(matches)` in a route's `head()`, never from the static `site` import. Why: the root route's loader supplies the saved settings, and the static file only holds the fallbacks.
+- After a settings save, call `router.invalidate()`. Why: the root loader caches the public details for a minute.
+- `__root.tsx` leaves the customer header, basket drawer and dish customiser off paths under `/admin`. Why: the staff dashboard has its own header.

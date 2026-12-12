@@ -3,6 +3,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useLocation,
   useRouter,
   HeadContent,
   Scripts,
@@ -14,7 +15,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { BasketProvider } from "@/lib/basket";
-import { site } from "@/lib/site";
+import { mergeSite } from "@/lib/settings";
+import { getPublicSettings } from "@/lib/settings.functions";
 import { Header } from "@/components/site/Header";
 import { BasketDrawer } from "@/components/site/BasketDrawer";
 import { DishCustomiser } from "@/components/site/DishCustomiser";
@@ -80,7 +82,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  // The restaurant details saved in the dashboard, shared with every page through useSite().
+  loader: () => getPublicSettings(),
+  staleTime: 60_000,
+  head: ({ loaderData }) => {
+    const site = mergeSite(loaderData);
+    return {
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.
@@ -108,7 +115,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Italiana&family=Jost:wght@300;400;500&display=swap",
       },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -131,15 +139,17 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // The staff dashboard has its own header; the customer header and basket stay off it.
+  const staffArea = useLocation({ select: (l) => l.pathname === "/admin" || l.pathname.startsWith("/admin/") });
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <BasketProvider>
-        <Header />
+        {!staffArea && <Header />}
         <Outlet />
-        <BasketDrawer />
-        <DishCustomiser />
+        {!staffArea && <BasketDrawer />}
+        {!staffArea && <DishCustomiser />}
         <Toaster position="top-center" />
       </BasketProvider>
     </QueryClientProvider>

@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminAccess } from "@/lib/admin.functions";
+import { useSite } from "@/hooks/use-site";
 
 export const Route = createFileRoute("/admin/login")({
   beforeLoad: async () => {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/admin/login")({
 });
 
 function AdminLoginPage() {
+  const site = useSite();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -72,7 +74,7 @@ function AdminLoginPage() {
       <section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#19221c] p-8 shadow-2xl">
         <div className="mb-8 text-center">
           <p className="text-xs uppercase tracking-[0.35em] text-[#c5a77a]">
-            AURELLE
+            {site.name}
           </p>
 
           <h1 className="mt-4 text-3xl font-serif text-white">

@@ -14,8 +14,9 @@ export type PublicOverrides = {
   collectionInfo?: string;
 };
 
-export type SiteInfo = Omit<typeof site, "name" | "email" | "phone" | "address" | "hours"> & {
+export type SiteInfo = Omit<typeof site, "name" | "description" | "email" | "phone" | "address" | "hours"> & {
   name: string;
+  description: string;
   email: string;
   phone: string;
   address: readonly string[];
@@ -27,9 +28,11 @@ export type SiteInfo = Omit<typeof site, "name" | "email" | "phone" | "address" 
 };
 
 export function mergeSite(o: PublicOverrides | null | undefined): SiteInfo {
+  const name = o?.name ?? site.name;
   return {
     ...site,
-    name: o?.name ?? site.name,
+    name,
+    description: site.description.replaceAll(site.name, name),
     email: o?.email ?? site.email,
     phone: o?.phone ?? site.phone,
     address: o?.address ?? site.address,
@@ -38,6 +41,12 @@ export function mergeSite(o: PublicOverrides | null | undefined): SiteInfo {
     collectionInfo: o?.collectionInfo ?? null,
     customAddress: Boolean(o?.address),
   };
+}
+
+/** For a route's head(): the restaurant details the root route loaded, from that route's matches. */
+export function siteFromMatches(matches: ReadonlyArray<{ routeId: string; loaderData?: unknown }>): SiteInfo {
+  const root = matches.find((m) => m.routeId === "__root__");
+  return mergeSite(root?.loaderData as PublicOverrides | undefined);
 }
 
 export type SettingsRow = {

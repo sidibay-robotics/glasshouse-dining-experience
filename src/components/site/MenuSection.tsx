@@ -6,9 +6,11 @@ import { useBasket } from "@/lib/basket";
 import { categories, menu, type CategoryId, type MenuItem } from "@/lib/menu";
 import { dishImage } from "@/lib/menu-images";
 import { formatPrice } from "@/lib/site";
+import { useSite } from "@/hooks/use-site";
 import { cn } from "@/lib/utils";
 
 export function DishCard({ item }: { item: MenuItem }) {
+  const site = useSite();
   const basket = useBasket();
   const image = dishImage(item.id);
 
@@ -36,7 +38,7 @@ export function DishCard({ item }: { item: MenuItem }) {
 
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-5">
           <span className="text-xs tracking-[0.2em] text-white/85 uppercase">
-            AURELLE selection
+            {site.name} selection
           </span>
           {!item.available && (
             <span className="rounded-full bg-white/90 px-3 py-1 text-xs text-black">
@@ -120,6 +122,7 @@ export function DishCard({ item }: { item: MenuItem }) {
 }
 
 export function MenuSection() {
+  const site = useSite();
   const [active, setActive] = useState<CategoryId | "all">("all");
 
   const shown = categories.filter(
@@ -135,7 +138,7 @@ export function MenuSection() {
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <p className="text-xs tracking-[0.35em] text-primary uppercase">
-              A taste of AURELLE
+              A taste of {site.name}
             </p>
             <h2 className="mt-4 font-display text-6xl leading-none sm:text-8xl">
               The menu.

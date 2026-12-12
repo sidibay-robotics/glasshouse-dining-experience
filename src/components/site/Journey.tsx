@@ -1,11 +1,16 @@
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { site } from "@/lib/site";
+import { useSite } from "@/hooks/use-site";
 
 import exterior from "@/assets/menu/gallery-exterior.webp";
 import dining from "@/assets/menu/gallery-dining.webp";
 
 export function Journey() {
+  const site = useSite();
+  // A long word in the restaurant's name gets smaller lettering so it never runs off a phone screen.
+  const longestWord = Math.max(...site.name.split(/\s+/).map((w) => w.length));
+  const nameSize =
+    longestWord > 7 ? "text-5xl sm:text-7xl lg:text-8xl xl:text-9xl" : "text-7xl sm:text-8xl lg:text-[10rem]";
   return (
     <section
       id="top"
@@ -14,7 +19,7 @@ export function Journey() {
       {/* Full-screen architectural photograph */}
       <img
         src={exterior}
-        alt="AURELLE glasshouse restaurant exterior"
+        alt={`${site.name} glasshouse restaurant exterior`}
         fetchPriority="high"
         className="absolute inset-0 size-full object-cover object-center"
       />
@@ -34,7 +39,7 @@ export function Journey() {
             </p>
           </div>
 
-          <h1 className="font-display text-7xl leading-[0.88] font-normal tracking-[0.02em] sm:text-8xl lg:text-[10rem]">
+          <h1 className={`font-display leading-[0.88] font-normal tracking-[0.02em] break-words ${nameSize}`}>
             {site.name}
           </h1>
 
@@ -78,14 +83,14 @@ export function Journey() {
         <div className="absolute right-6 bottom-24 hidden w-64 overflow-hidden rounded-2xl border border-white/25 bg-white/10 p-2 shadow-2xl backdrop-blur-md sm:block lg:right-16 lg:bottom-20 lg:w-80">
           <img
             src={dining}
-            alt="AURELLE dining room"
+            alt={`${site.name} dining room`}
             loading="lazy"
             className="aspect-[16/10] w-full rounded-xl object-cover"
           />
           <div className="flex items-center justify-between px-2 pt-3 pb-1">
             <div>
               <p className="text-[9px] tracking-[0.25em] text-white/60 uppercase">
-                Inside AURELLE
+                Inside {site.name}
               </p>
               <p className="mt-1 font-display text-lg">The dining room</p>
             </div>
@@ -101,7 +106,7 @@ export function Journey() {
           <span className="flex size-9 items-center justify-center rounded-full border border-white/40">
             <ArrowDown className="size-4" />
           </span>
-          Discover AURELLE
+          Discover {site.name}
         </a>
 
         <div className="absolute right-6 bottom-9 hidden text-right text-[9px] tracking-[0.25em] text-white/60 uppercase sm:block lg:right-20">

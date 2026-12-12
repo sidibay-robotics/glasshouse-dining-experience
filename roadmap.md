@@ -1,6 +1,9 @@
 # Roadmap
 
-- [ ] Stage 1: 3D walkthrough, interactive table, menu, basket, checkout, reservations, all sections
-- [ ] Save orders, booking requests and enquiries for real (Lovable Cloud)
-- [ ] Stage 2 (next request): secure management dashboard — sign-in, admin role, menu/category/price/photo/availability editing, orders, reservations, hours, promotions, enquiries, restaurant info
-- [ ] Later: online payment, live table availability, real customer reviews (need the owner's accounts/content)
+- [x] Public site: menu, basket, checkout, reservations, enquiries saved for real
+- [x] Staff dashboard: sign-in, orders, reservations, enquiries, settings
+- [x] Settings saved in the dashboard (restaurant name, contact, address, hours) show across the public site and page titles
+- [x] Customer header and basket hidden on the staff dashboard
+- [ ] Email and WhatsApp notifications (needs the owner's email domain and WhatsApp Business details)
+- [ ] Online payment (needs the owner's Stripe account and keys)
+- [ ] Client handover: real menu, prices, hours, address, custom domain

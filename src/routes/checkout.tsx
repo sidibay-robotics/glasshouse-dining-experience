@@ -27,6 +27,7 @@ import {
 import { formatPrice, site } from "@/lib/site";
 import { mergeSite } from "@/lib/settings";
 import { getPublicSettings } from "@/lib/settings.functions";
+import { siteFromMatches } from "@/lib/settings";
 import { submitOrder } from "@/lib/submissions.functions";
 import { orderSchema, type OrderInput } from "@/lib/submissions.schema";
 
@@ -48,23 +49,26 @@ type Receipt = {
 };
 
 export const Route = createFileRoute("/checkout")({
-  head: () => ({
+  head: ({ matches }) => {
+    const shown = siteFromMatches(matches);
+    return {
     meta: [
-      { title: `Checkout — ${site.name}` },
+      { title: `Checkout — ${shown.name}` },
       {
         name: "description",
-        content: `Review your basket and send your order to ${site.name} for delivery or collection.`,
+        content: `Review your basket and send your order to ${shown.name} for delivery or collection.`,
       },
-      { property: "og:title", content: `Checkout — ${site.name}` },
+      { property: "og:title", content: `Checkout — ${shown.name}` },
       {
         property: "og:description",
-        content: `Review your basket and send your order to ${site.name}.`,
+        content: `Review your basket and send your order to ${shown.name}.`,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
-  }),
+  };
+  },
   component: Checkout,
 });
 

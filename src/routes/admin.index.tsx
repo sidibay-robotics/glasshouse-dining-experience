@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { useSite } from "@/hooks/use-site";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getAdminAccess,
@@ -77,6 +78,8 @@ const STATUS_THEME: Record<OrderStatus, { bg: string; text: string; border: stri
 };
 
 function AdminDashboard() {
+  const site = useSite();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<
     "orders" | "reservations" | "enquiries" | "settings"
   >("orders");
@@ -205,10 +208,9 @@ function AdminDashboard() {
       if (!current) return current;
 
       const updatedHours = [...current.hours];
-      updatedHours[index] = {
-        ...updatedHours[index],
-        [field]: value,
-      };
+      const row = updatedHours[index];
+      if (!row) return current;
+      updatedHours[index] = field === "days" ? { ...row, days: value } : { ...row, time: value };
 
       return { ...current, hours: updatedHours };
     });
@@ -292,6 +294,8 @@ function AdminDashboard() {
         // Reload saved data, then display the success message.
         const updatedSettings = await getSettings();
         setSettings(updatedSettings);
+        // Reload the details every page shows, so the new name and contact details appear straight away.
+        await router.invalidate();
         setSettingsMessage("Restaurant settings saved successfully.");
       } else {
         setSettingsError(result.error || "Could not save restaurant settings.");
@@ -376,7 +380,7 @@ function AdminDashboard() {
 
   let reply = `Hello ${name},
 
-Thank you for contacting AURELLE. We appreciate your interest in our restaurant.
+Thank you for contacting ${site.name}. We appreciate your interest in our restaurant.
 
 `;
 
@@ -409,7 +413,7 @@ Thank you for contacting AURELLE. We appreciate your interest in our restaurant.
 
     reply += ` Our team will review your requirements and contact you to discuss the arrangements.`;
   } else if (isCatering) {
-    reply += `Thank you for considering AURELLE for your catering needs. We would be happy to learn more about your event, preferred menu and expected number of guests so our team can assist you.`;
+    reply += `Thank you for considering ${site.name} for your catering needs. We would be happy to learn more about your event, preferred menu and expected number of guests so our team can assist you.`;
   } else {
     reply += `Thank you for getting in touch. We have received your enquiry and our team will review your message and get back to you as soon as possible.`;
   }
@@ -419,7 +423,7 @@ Thank you for contacting AURELLE. We appreciate your interest in our restaurant.
 If you have any additional information or questions, please feel free to share them with us.
 
 Kind regards,
-AURELLE Team`;
+${site.name} Team`;
 
   setEnquiryDrafts((previous) => ({
     ...previous,
@@ -564,7 +568,7 @@ async function copyEnquiryDraft(enquiryId: string) {
         <div className="flex items-center gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold tracking-[0.3em] text-[#c5a77a]">AURELLE</span>
+              <span className="text-xs font-semibold tracking-[0.3em] text-[#c5a77a]">{site.name}</span>
               <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 LIVE
@@ -1260,13 +1264,13 @@ async function copyEnquiryDraft(enquiryId: string) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] text-white/40">
-          {enquiryDrafts[enquiry.id].length}/3000 characters
+          {(enquiryDrafts[enquiry.id] ?? "").length}/3000 characters
         </span>
 
         <button
           type="button"
           onClick={() => copyEnquiryDraft(enquiry.id)}
-          disabled={!enquiryDrafts[enquiry.id].trim()}
+          disabled={!(enquiryDrafts[enquiry.id] ?? "").trim()}
           className="flex items-center gap-2 rounded-lg border border-[#c5a77a]/30 px-3 py-2 text-xs font-medium text-[#c5a77a] hover:bg-[#c5a77a]/10 disabled:opacity-40 transition"
         >
           <MessageSquare className="h-3.5 w-3.5" />

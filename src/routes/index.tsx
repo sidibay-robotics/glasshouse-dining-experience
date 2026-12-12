@@ -14,12 +14,13 @@ import {
   Reservations,
   Reviews,
 } from "@/components/site/Sections";
-import { site } from "@/lib/site";
-
-const title = `${site.name} — ${site.tagline}`;
+import { siteFromMatches } from "@/lib/settings";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
+  head: ({ matches }) => {
+    const site = siteFromMatches(matches);
+    const title = `${site.name} — ${site.tagline}`;
+    return {
     meta: [
       { title },
       { name: "description", content: site.description },
@@ -28,7 +29,8 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-  }),
+    };
+  },
   component: Index,
 });
 

@@ -11,7 +11,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useBasket } from "@/lib/basket";
-import { site } from "@/lib/site";
+import { useSite } from "@/hooks/use-site";
 import { cn } from "@/lib/utils";
 
 export const NAV = [
@@ -68,6 +68,7 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 export function Header() {
+  const site = useSite();
   const { count, setOpen } = useBasket();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
